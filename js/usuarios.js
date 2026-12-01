@@ -6,8 +6,8 @@
    (PBKDF2-SHA256, 310000 rodadas). Sem senha valida,
    este arquivo nao serve para nada.
 
-   Usuarios: Matheus movio, Alan Marques, joao victor, Kauã, Gabriel B., Gabriel Kirschner, cesar, Norrany, Almoxarifado Frente, Matheus consultor, clayton alves, odair estrada
-   Gerado em: 01/12/2026, 07:19:57
+   Usuarios: Matheus movio, Alan Marques, joao victor, Kauã, Gabriel B., Gabriel Kirschner, cesar, Norrany, Almoxarifado Frente, Matheus consultor, clayton alves, odair strada
+   Gerado em: 01/12/2026, 07:25:56
    ========================================================= */
 var COFRE = {
   "v": 1,
@@ -202,12 +202,12 @@ var COFRE = {
       "edita": []
     },
     {
-      "login": "odair estrada",
-      "nome": "odair estrada",
-      "salt": "+ZxcLsx233FnXJFQ5rzPmA==",
+      "login": "odair strada",
+      "nome": "odair strada",
+      "salt": "PldoGHSlJAPXFPo1xNavSQ==",
       "env": {
-        "iv": "ORCJq2BOfI+Nmg0R",
-        "ct": "1ouVSnRrBn6y96m5W43TDRNeNFdJTbYOoW/yk4+bmrVtvYjTVDAk0itsjttZsG+q"
+        "iv": "9HTZIyMqKVhNbZCb",
+        "ct": "mqEbJ2v+rpVyDM2ltbvtWYqC6h/sRwFZVKdk1vwqhtq++jD0h1QIY1MOHbSnP4SW"
       },
       "mods": [
         "kits",
