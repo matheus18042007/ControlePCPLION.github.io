@@ -8,7 +8,7 @@
    Para publicar uma atualização: mudar CACHE_VERSION abaixo.
    ============================================================ */
 
-var CACHE_VERSION = 'pcp-lion-v3.7';
+var CACHE_VERSION = 'pcp-lion-v3.10';
 
 var ARQUIVOS = [
   './',
@@ -28,6 +28,7 @@ var ARQUIVOS = [
   './js/kits.js',
   './js/fluxo.js',
   './js/banco.js',
+  './js/tvs.js',
   './js/app.js',
   './js/admin.js',
   './vendor/sql-wasm.js',

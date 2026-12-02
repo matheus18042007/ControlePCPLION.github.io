@@ -101,6 +101,16 @@ window.MODULOS = [
     tipo: 'fluxo'
   },
   {
+    id: 'tvs',
+    nome: 'TVs',
+    desc: 'Aprova e controla as TVs do Indicador LION: telas, recarregar e revogar (só administradores).',
+    icone: '📺',
+    titulo: 'TVs',
+    viewInicial: 'tvs-lista',
+    pronto: true,
+    tipo: 'tvs'
+  },
+  {
     id: 'banco',
     nome: 'Banco de Dados',
     desc: 'Backup completo, estrutura das tabelas, endereço da nuvem e notificações.',

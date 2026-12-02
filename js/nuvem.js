@@ -1105,10 +1105,29 @@ var Nuvem = (function () {
     return req('/fluxo_fontes?select=*');
   }
 
+  /* TVs (app Indicador LION): tudo via RPC, ver CONTRATO.md do Indicador */
+  function tvRpc(nome, corpo) {
+    return req('/rpc/' + nome, { method: 'POST', body: corpo || {} });
+  }
+  var tvs = {
+    aprovar: function (codigo, nome) { return tvRpc('tv_aprovar', { p_codigo: codigo, p_nome: nome }); },
+    listar: function () { return tvRpc('tv_listar').then(function (l) { return l || []; }); },
+    salvar: function (id, nome, telas) { return tvRpc('tv_salvar', { p_id: id, p_nome: nome, p_telas: telas }); },
+    recarregar: function (id) { return tvRpc('tv_recarregar', { p_id: id }); },
+    revogar: function (id) { return tvRpc('tv_revogar', { p_id: id }); },
+    excluir: function (id) { return tvRpc('tv_excluir', { p_id: id }); },
+    definirEspera: function (id, espera) { return tvRpc('tv_definir_espera', { p_id: id, p_espera: !!espera }); },
+    salvarImagemEspera: function (imagem) { return tvRpc('tv_salvar_imagem_espera', { p_imagem: imagem || null }); },
+    obterImagemEspera: function () { return tvRpc('tv_obter_imagem_espera'); },
+    salvarImagem: function (imagem) { return tvRpc('tv_salvar_imagem', { p_imagem: imagem }); },
+    obterImagem: function (id) { return tvRpc('tv_obter_imagem', { p_id: id }); }
+  };
+
   return {
     fluxoDia: fluxoDia,
     fluxoPeriodo: fluxoPeriodo,
     fluxoFontes: fluxoFontes,
+    tvs: tvs,
     puxarTabela: puxarTabela,
     carregar: carregar,
     contagem: contagem,

@@ -5,7 +5,7 @@
 (function () {
 'use strict';
 
-var APP_VERSION = '3.7';
+var APP_VERSION = '3.10';
 
 /* ---------------------------------------------------------
    Atalhos DOM
@@ -316,6 +316,7 @@ function motorDoTipo(tipo) {
   if (tipo === 'kits') return window.ModuloKits;
   if (tipo === 'fluxo') return window.ModuloFluxo;
   if (tipo === 'banco') return window.ModuloBanco;
+  if (tipo === 'tvs') return window.ModuloTvs;
   return null;
 }
 
@@ -326,7 +327,7 @@ window.motorDoTipo = motorDoTipo;
 function motoresAtivos() {
   return [window.ModuloContagem, window.ModuloEficiencia,
           window.ModuloFaltas, window.ModuloKits, window.ModuloFluxo,
-          window.ModuloBanco].filter(Boolean);
+          window.ModuloBanco, window.ModuloTvs].filter(Boolean);
 }
 
 /* app.js roda dentro de um IIFE, entao MODULOS era invisivel para os outros

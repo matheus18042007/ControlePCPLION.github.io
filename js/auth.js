@@ -198,7 +198,8 @@ var Auth = (function () {
      Editar: modulos de MODULOS_COM_EDICAO exigem o id em "edita" (ausente = false);
      os demais seguem igual a podeVer (comportamento legado). */
   /* fluxo: "edita" libera o botão "Enviar resumo agora" (js/fluxo.js) */
-  var MODULOS_COM_EDICAO = ['kits', 'fluxo'];
+  /* tvs: "edita" libera aprovar/editar/recarregar/revogar/excluir TVs (js/tvs.js) */
+  var MODULOS_COM_EDICAO = ['kits', 'fluxo', 'tvs'];
 
   function podeVer(id) {
     var u = sessao ? acharUsuario(sessao.login) : null;

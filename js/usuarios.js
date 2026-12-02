@@ -7,7 +7,7 @@
    este arquivo nao serve para nada.
 
    Usuarios: Matheus movio, Alan Marques, joao victor, Kauã, Gabriel B., Gabriel Kirschner, cesar, Norrany, Almoxarifado Frente, Matheus consultor, clayton alves, odair strada
-   Gerado em: 01/12/2026, 07:25:56
+   Gerado em: 02/12/2026, 09:27:32
    ========================================================= */
 var COFRE = {
   "v": 1,
@@ -34,11 +34,13 @@ var COFRE = {
         "faltas",
         "kits",
         "fluxo",
+        "tvs",
         "banco"
       ],
       "edita": [
         "kits",
-        "fluxo"
+        "fluxo",
+        "tvs"
       ]
     },
     {

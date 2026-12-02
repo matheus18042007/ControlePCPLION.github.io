@@ -623,3 +623,15 @@ input:focus{border-color:var(--accent)}
 .fluxo-op{font-weight:600;vertical-align:top}
 .fluxo-sub td,.fluxo-tab tfoot td{font-weight:700;color:var(--accent-2)}
 .pill:disabled{opacity:.5}
+
+/* =========================================================
+   MODULO TVs (js/tvs.js)
+   ========================================================= */
+.tv-topo{display:flex;align-items:center;gap:8px}
+.tv-topo b{flex:1;min-width:0}
+.tv-acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.tv-acoes .btn{padding:9px 12px;font-size:13.5px}
+.tv-tela .tv-topo .kits-select{flex:3}
+.tv-tela .tv-topo b{flex:none}
+.tv-esp-prev{margin:8px 0 2px}
+.tv-esp-prev img{display:block;max-width:100%;max-height:220px;border-radius:8px;background:#0f1419}

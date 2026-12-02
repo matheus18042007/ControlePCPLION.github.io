@@ -601,6 +601,7 @@ window.ModuloFluxo = (function () {
 
   var instancias = {};
   return {
+    SETORES: SETORES,        // reaproveitado pelo módulo TVs (js/tvs.js)
     obter: function (cfg) {
       if (!instancias[cfg.id]) instancias[cfg.id] = criarInstancia(cfg);
       return instancias[cfg.id];
