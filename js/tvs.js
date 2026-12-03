@@ -19,7 +19,7 @@ window.ModuloTvs = (function () {
     { k: 'ind_linha', n: 'Máquinas por linha' },
     { k: 'ind_montador', n: 'Máquinas por montador (hoje)' },
     { k: 'ind_faltam', n: 'Faltam na semana' },
-    { k: 'ind_media', n: 'Produção média por setor' }
+    { k: 'ind_media', n: 'Produtividade por setor' }
   ];
   function ehInd(k) { return typeof k === 'string' && k.indexOf('ind_') === 0; }
   var previas = {};           // id da imagem -> data URL (prévia no editor)
@@ -50,7 +50,7 @@ window.ModuloTvs = (function () {
     var $ = P.$, qsa = P.qsa, esc = P.esc, toast = P.toast;
     var id = cfg.id;                      // 'tvs'
     var montado = false;
-    var estado = { lista: [], erro: '', carregando: false, timer: null, editando: null, telas: [] };
+    var estado = { lista: [], erro: '', carregando: false, timer: null, editando: null, telas: [], prod: [] };
 
     function nv() {
       if (!(window.Nuvem && Nuvem.ativa())) throw new Error('Nuvem nao configurada');
@@ -490,6 +490,8 @@ window.ModuloTvs = (function () {
       $(id + 'EdSetorTopo').innerHTML = opcoes(setores(), t.setor_topo || 'montagem_final');
       $(id + 'EdNome').value = t.nome || '';
       pintarEditor();
+      nv().produtividadeSetores().then(function (l) { estado.prod = l; if (estado.editando) { lerEditor(); pintarEditor(); } })
+        .catch(function (e) { console.warn('[tvs] setores de produtividade', e); });
       $(id + 'Sheet').classList.add('open');
     }
 
@@ -519,6 +521,12 @@ window.ModuloTvs = (function () {
           '<div class="row">' +
             '<div class="col"><label class="lbl">Tempo (s)</label>' +
               '<input type="number" data-c="segundos" min="5" max="600" step="1" value="' + esc(x.segundos) + '"></div>' +
+            (x.tipo !== 'ind_media' ? '' :
+            '<div class="col"><label class="lbl">Setor da planilha</label>' +
+              '<select class="kits-select" data-c="setor">' +
+                opcoes([{ k: '', n: estado.prod.length ? 'Escolha o setor' : 'Sem setores (rode a sincronização)' }]
+                  .concat(estado.prod.map(function (p) { return { k: p.chave, n: p.nome }; })), x.setor || '') +
+              '</select></div>') +
             (rel ? '' :
             '<div class="col"><label class="lbl">Setor</label>' +
               '<select class="kits-select" data-c="setor">' + opcoes([{ k: '', n: 'Todos' }].concat(setores()), x.setor || '') + '</select></div>' +
@@ -603,6 +611,11 @@ window.ModuloTvs = (function () {
       for (var i = 0; i < estado.telas.length; i++) {
         var x = estado.telas[i];
         if (!inteiroEntre(x.segundos, 5, 600)) { toast('Tela ' + (i + 1) + ': tempo deve ser de 5 a 600 segundos', 'err'); return; }
+        if (x.tipo === 'ind_media') {
+          if (!x.setor) { toast('Tela ' + (i + 1) + ': escolha o setor da produtividade', 'err'); return; }
+          telas.push({ tipo: x.tipo, segundos: x.segundos, setor: x.setor });
+          continue;
+        }
         if (x.tipo === 'relogio' || ehInd(x.tipo)) { telas.push({ tipo: x.tipo, segundos: x.segundos }); continue; }
         if (x.tipo === 'imagem') {
           if (x.enviando) { toast('Tela ' + (i + 1) + ': aguarde o envio da imagem', 'err'); return; }

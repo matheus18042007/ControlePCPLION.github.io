@@ -1121,6 +1121,7 @@ var Nuvem = (function () {
     obterImagemEspera: function () { return tvRpc('tv_obter_imagem_espera'); },
     salvarEficiencia: function (valor) { return tvRpc('tv_salvar_eficiencia', { p_valor: valor }); },
     obterEficiencia: function () { return tvRpc('tv_obter_eficiencia'); },
+    produtividadeSetores: function () { return tvRpc('tv_produtividade_setores').then(function (l) { return l || []; }); },
     definirSetorTopo: function (id, setor) { return tvRpc('tv_definir_setor_topo', { p_id: id, p_setor: setor }); },
     salvarImagem: function (imagem) { return tvRpc('tv_salvar_imagem', { p_imagem: imagem }); },
     obterImagem: function (id) { return tvRpc('tv_obter_imagem', { p_id: id }); }
