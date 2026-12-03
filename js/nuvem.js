@@ -1119,6 +1119,9 @@ var Nuvem = (function () {
     definirEspera: function (id, espera) { return tvRpc('tv_definir_espera', { p_id: id, p_espera: !!espera }); },
     salvarImagemEspera: function (imagem) { return tvRpc('tv_salvar_imagem_espera', { p_imagem: imagem || null }); },
     obterImagemEspera: function () { return tvRpc('tv_obter_imagem_espera'); },
+    salvarEficiencia: function (valor) { return tvRpc('tv_salvar_eficiencia', { p_valor: valor }); },
+    obterEficiencia: function () { return tvRpc('tv_obter_eficiencia'); },
+    definirSetorTopo: function (id, setor) { return tvRpc('tv_definir_setor_topo', { p_id: id, p_setor: setor }); },
     salvarImagem: function (imagem) { return tvRpc('tv_salvar_imagem', { p_imagem: imagem }); },
     obterImagem: function (id) { return tvRpc('tv_obter_imagem', { p_id: id }); }
   };

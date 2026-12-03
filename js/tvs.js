@@ -15,8 +15,13 @@ window.ModuloTvs = (function () {
     { k: 'fluxo_operadores', n: 'Produção por montador' },
     { k: 'fluxo_maquinas', n: 'Produção por máquina' },
     { k: 'relogio', n: 'Relógio' },
-    { k: 'imagem', n: 'Imagem (aviso)' }
+    { k: 'imagem', n: 'Imagem (aviso)' },
+    { k: 'ind_linha', n: 'Máquinas por linha' },
+    { k: 'ind_montador', n: 'Máquinas por montador (hoje)' },
+    { k: 'ind_faltam', n: 'Faltam na semana' },
+    { k: 'ind_media', n: 'Produção média por setor' }
   ];
+  function ehInd(k) { return typeof k === 'string' && k.indexOf('ind_') === 0; }
   var previas = {};           // id da imagem -> data URL (prévia no editor)
   var ONLINE_MS = 60000;      // online = visto nos últimos 60 s (contrato)
   var CICLO_MS = 15000;       // atualiza a lista a cada 15 s com o módulo aberto
@@ -87,6 +92,16 @@ window.ModuloTvs = (function () {
         '      <button id="' + id + 'EspRemover" class="btn ghost" type="button">Remover imagem</button>',
         '    </div>',
         '  </div>',
+        '  <div id="' + id + 'Efic" class="card">',
+        '    <h3>Eficiência mensal da fábrica</h3>',
+        '    <p class="muted small">Aparece no topo fixo de todas as telas de todas as TVs. Por enquanto é digitada à mão; deixe vazio para mostrar "-".</p>',
+        '    <div class="row">',
+        '      <div class="col"><label class="lbl">Eficiência mensal (%)</label>',
+        '        <input id="' + id + 'EficVal" type="number" min="0" max="100" step="0.1" placeholder="ex.: 82,5"></div>',
+        '      <div class="col"><label class="lbl">&nbsp;</label>',
+        '        <button id="' + id + 'EficSalvar" class="btn primary block" type="button">Salvar</button></div>',
+        '    </div>',
+        '  </div>',
         '  <div class="kits-topo">',
         '    <h3 class="section-title">TVs</h3>',
         '    <button id="' + id + 'Atualizar" class="pill" type="button">&#8635; Atualizar</button>',
@@ -108,6 +123,9 @@ window.ModuloTvs = (function () {
         '    <h3>Editar TV</h3>',
         '    <label class="lbl">Nome</label>',
         '    <input id="' + id + 'EdNome" type="text" maxlength="60" autocomplete="off">',
+        '    <label class="lbl">Telas (na ordem em que giram)</label>',
+        '    <label class="lbl">Setor do indicador "Entregues" (topo fixo desta TV)</label>',
+        '    <select id="' + id + 'EdSetorTopo" class="kits-select"></select>',
         '    <label class="lbl">Telas (na ordem em que giram)</label>',
         '    <div id="' + id + 'EdTelas"></div>',
         '    <button id="' + id + 'EdAdd" class="btn ghost block" type="button">+ Adicionar tela</button>',
@@ -144,6 +162,10 @@ window.ModuloTvs = (function () {
         salvarImagem(null, 'Imagem removida');
       });
 
+      /* eficiência mensal global */
+      $(id + 'EficSalvar').addEventListener('click', salvarEficiencia);
+      $(id + 'EficVal').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') salvarEficiencia(); });
+
       /* ações de cada TV (delegação: a lista é redesenhada a cada 15 s) */
       $(id + 'Lista').addEventListener('click', function (ev) {
         var b = ev.target.closest('[data-acao]');
@@ -179,7 +201,10 @@ window.ModuloTvs = (function () {
       /* relógio não usa setor nem limite; imagem só usa o arquivo */
       $(id + 'EdTelas').addEventListener('change', function (ev) {
         var c = ev.target.getAttribute('data-c');
-        if (c === 'tipo') { lerEditor(); pintarEditor(); }
+        if (c === 'tipo') {
+          lerEditor();
+          pintarEditor();
+        }
         else if (c === 'arquivo') {
           var el = ev.target.closest('.tv-tela'), f = ev.target.files && ev.target.files[0];
           ev.target.value = '';
@@ -238,6 +263,7 @@ window.ModuloTvs = (function () {
       var pode = podeEditar();
       $(id + 'Aprovar').classList.toggle('hidden', !pode);
       $(id + 'Espera').classList.toggle('hidden', !pode);
+      $(id + 'Efic').classList.toggle('hidden', !pode);
       var st = $(id + 'Status');
       st.textContent = estado.erro || (estado.carregando ? 'Carregando...' :
         estado.lista.length + ' TV(s). Atualiza sozinho a cada 15 s.');
@@ -261,7 +287,7 @@ window.ModuloTvs = (function () {
             ' &middot; app ' + esc(t.app_versao || '-') +
             ' &middot; ' + telas.length + ' tela(s): ' +
             esc(telas.map(function (x) {
-              return nomeTipo(x.tipo) + (x.tipo === 'relogio' ? '' : ' (' + nomeSetor(x.setor) + ')');
+              return nomeTipo(x.tipo) + (x.tipo.indexOf('fluxo_') === 0 ? ' (' + nomeSetor(x.setor) + ')' : '');
             }).join(', ') || '-') +
           '</div>' +
           (pode ? '<div class="tv-acoes">' +
@@ -333,6 +359,30 @@ window.ModuloTvs = (function () {
         if (!confirm('Excluir "' + t.nome + '"?\n\nEsta ação não pode ser desfeita.')) return;
         return executar(function () { return nv().excluir(t.id); }, 'TV excluída');
       }
+    }
+
+    /* =================== eficiência mensal (global) =================== */
+    function carregarEficiencia() {
+      var api;
+      try { api = nv(); } catch (e) { return; }
+      api.obterEficiencia().then(function (v) {
+        $(id + 'EficVal').value = typeof v === 'number' ? v : '';
+      }).catch(function (e) { console.warn('[tvs] falha ao ler eficiência', e); });
+    }
+
+    function salvarEficiencia() {
+      if (!exigirEdicao()) return;
+      var txt = $(id + 'EficVal').value.trim().replace(',', '.');
+      var v = txt === '' ? null : Number(txt);
+      if (v !== null && !(v >= 0 && v <= 100)) { toast('Eficiência mensal deve ser de 0 a 100', 'err'); return; }
+      var btn = $(id + 'EficSalvar');
+      btn.disabled = true;
+      Promise.resolve().then(function () { return nv().salvarEficiencia(v); }).then(function () {
+        toast('Eficiência salva: as TVs atualizam em até 15 s', 'ok');
+      }).catch(function (e) {
+        console.warn('[tvs] falha ao salvar eficiência', e);
+        toast('Falha ao salvar: ' + (e && e.message), 'err');
+      }).then(function () { btn.disabled = false; });
     }
 
     /* =================== tela de espera =================== */
@@ -426,9 +476,18 @@ window.ModuloTvs = (function () {
     /* =================== editor de telas =================== */
     function abrirEditor(t) {
       estado.editando = t.id;
-      estado.telas = (Array.isArray(t.telas) ? t.telas : []).map(function (x) {
-        return { tipo: x.tipo, segundos: x.segundos, setor: x.setor || null, limite: x.limite || 10, imagem: x.imagem || null };
+      estado.telas = [];
+      (Array.isArray(t.telas) ? t.telas : []).forEach(function (x) {
+        if (x.tipo === 'painel_eficiencia') {
+          /* tela antiga (4 indicadores numa só): vira 4 telas separadas */
+          ['ind_linha', 'ind_montador', 'ind_faltam', 'ind_media'].forEach(function (k) {
+            estado.telas.push({ tipo: k, segundos: x.segundos_corpo || 15, setor: null, limite: 10, imagem: null });
+          });
+          return;
+        }
+        estado.telas.push({ tipo: x.tipo, segundos: x.segundos, setor: x.setor || null, limite: x.limite || 10, imagem: x.imagem || null });
       });
+      $(id + 'EdSetorTopo').innerHTML = opcoes(setores(), t.setor_topo || 'montagem_final');
       $(id + 'EdNome').value = t.nome || '';
       pintarEditor();
       $(id + 'Sheet').classList.add('open');
@@ -443,7 +502,7 @@ window.ModuloTvs = (function () {
     function pintarEditor() {
       var n = estado.telas.length;
       $(id + 'EdTelas').innerHTML = n ? estado.telas.map(function (x, i) {
-        var rel = x.tipo === 'relogio' || x.tipo === 'imagem';
+        var rel = x.tipo === 'relogio' || x.tipo === 'imagem' || ehInd(x.tipo);
         var img = x.tipo !== 'imagem' ? '' :
           '<div class="tv-esp-prev muted small" data-prev="' + esc(x.imagem || '') + '">' +
             (x.enviando ? 'Enviando...' : x.imagem ? (previas[x.imagem] ? '' : 'Carregando...') : 'Nenhuma imagem escolhida') + '</div>' +
@@ -544,7 +603,7 @@ window.ModuloTvs = (function () {
       for (var i = 0; i < estado.telas.length; i++) {
         var x = estado.telas[i];
         if (!inteiroEntre(x.segundos, 5, 600)) { toast('Tela ' + (i + 1) + ': tempo deve ser de 5 a 600 segundos', 'err'); return; }
-        if (x.tipo === 'relogio') { telas.push({ tipo: x.tipo, segundos: x.segundos }); continue; }
+        if (x.tipo === 'relogio' || ehInd(x.tipo)) { telas.push({ tipo: x.tipo, segundos: x.segundos }); continue; }
         if (x.tipo === 'imagem') {
           if (x.enviando) { toast('Tela ' + (i + 1) + ': aguarde o envio da imagem', 'err'); return; }
           if (!x.imagem) { toast('Tela ' + (i + 1) + ': escolha uma imagem', 'err'); return; }
@@ -556,7 +615,10 @@ window.ModuloTvs = (function () {
       }
       var tvId = estado.editando, btn = $(id + 'EdSalvar');
       btn.disabled = true;
-      executar(function () { return nv().salvar(tvId, nome, telas); }, 'TV salva: a TV aplica em até 15 s')
+      var setorTopo = $(id + 'EdSetorTopo').value;
+      executar(function () {
+        return nv().salvar(tvId, nome, telas).then(function () { return nv().definirSetorTopo(tvId, setorTopo); });
+      }, 'TV salva: a TV aplica em até 15 s')
         .then(function (ok) {
           btn.disabled = false;
           if (ok) fecharSheets();
@@ -573,7 +635,7 @@ window.ModuloTvs = (function () {
       aoMostrarView: function (nome) {
         if (!montado || nome !== id + '-lista') return;
         carregar();
-        if (podeEditar()) carregarEspera();
+        if (podeEditar()) { carregarEspera(); carregarEficiencia(); }
         ciclo();
       },
       fecharSheets: fecharSheets
