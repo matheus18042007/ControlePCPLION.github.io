@@ -1090,14 +1090,16 @@ var Nuvem = (function () {
   }
 
   /* Fluxo de Producao: o app so le (fluxo_producao ja vem agregado por
-     setor+dia+operador+cod+maquina, entao a ordem abaixo e unica e estavel). */
+     setor+dia+operador+cod+maquina, entao a ordem abaixo e unica e estavel).
+     Le qtd_ok (so maquinas com OK na planilha, igual a TV) com o nome qtd;
+     nos setores sem coluna OK o banco grava qtd_ok = qtd. */
   function fluxoDia(dia) {
-    return puxarPaginado('/fluxo_producao?select=setor,operador,cod,maquina,qtd&data=eq.' +
+    return puxarPaginado('/fluxo_producao?select=setor,operador,cod,maquina,qtd:qtd_ok&qtd_ok=neq.0&data=eq.' +
       encodeURIComponent(dia) + '&order=setor,operador,cod,maquina');
   }
   /* periodo [de, ate] (inclusive) para o dashboard: sem operador, ordem pela chave */
   function fluxoPeriodo(de, ate, aoProgredir) {
-    return puxarPaginado('/fluxo_producao?select=data,setor,cod,maquina,qtd&data=gte.' +
+    return puxarPaginado('/fluxo_producao?select=data,setor,cod,maquina,qtd:qtd_ok&qtd_ok=neq.0&data=gte.' +
       encodeURIComponent(de) + '&data=lte.' + encodeURIComponent(ate) +
       '&order=data,setor,operador,cod,maquina', null, aoProgredir);
   }

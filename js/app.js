@@ -5,7 +5,7 @@
 (function () {
 'use strict';
 
-var APP_VERSION = '3.15';
+var APP_VERSION = '3.16';
 
 /* ---------------------------------------------------------
    Atalhos DOM
