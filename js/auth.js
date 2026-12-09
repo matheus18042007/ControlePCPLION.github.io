@@ -213,6 +213,21 @@ var Auth = (function () {
     return !!(u && u.edita && u.edita.indexOf(id) !== -1);
   }
 
+  /* Setor padrao do usuario no modulo Apontamentos (id do setor, ou ''
+     se nao tiver). E so a tela em que ele abre; nao restringe acesso. */
+  function setorPadrao() {
+    var u = sessao ? acharUsuario(sessao.login) : null;
+    return (u && u.setor) ? String(u.setor) : '';
+  }
+
+  /* Setores de Apontamentos que o usuario pode ver: lista de ids, ou
+     null quando nao ha restricao (ve todos). Texto claro, como as
+     permissoes de modulo: e cerca de tela, nao seguranca. */
+  function setoresPermitidos() {
+    var u = sessao ? acharUsuario(sessao.login) : null;
+    return (u && u.setores && u.setores.length) ? u.setores.map(String) : null;
+  }
+
   /* =========================================================
      ADMIN - usado so pela pagina admin.html (cadastro)
      ========================================================= */
@@ -265,6 +280,8 @@ var Auth = (function () {
           };
           if (dados.mods) u.mods = dados.mods.slice();
           if (dados.edita) u.edita = dados.edita.slice();
+          if (dados.setor) u.setor = String(dados.setor);
+          if (dados.setores && dados.setores.length) u.setores = dados.setores.map(String);
           /* troca de senha = substitui o envelope do mesmo login */
           var lg = u.login.toLowerCase(), trocou = false;
           for (var i = 0; i < c.usuarios.length; i++) {
@@ -272,6 +289,8 @@ var Auth = (function () {
               /* troca de senha mantem as permissoes ja gravadas */
               if (!u.mods && c.usuarios[i].mods) u.mods = c.usuarios[i].mods;
               if (!u.edita && c.usuarios[i].edita) u.edita = c.usuarios[i].edita;
+              if (!u.setor && c.usuarios[i].setor) u.setor = c.usuarios[i].setor;
+              if (!u.setores && c.usuarios[i].setores) u.setores = c.usuarios[i].setores;
               c.usuarios[i] = u; trocou = true;
             }
           }
@@ -288,6 +307,39 @@ var Auth = (function () {
         if (String(c.usuarios[i].login).toLowerCase() === lg) {
           c.usuarios[i].mods = mods.slice();
           if (edita) c.usuarios[i].edita = edita.slice();
+        }
+      }
+      return c;
+    },
+
+    /* setor padrao em Apontamentos (texto claro, como as permissoes).
+       setor vazio remove o padrao. */
+    setSetor: function (c, login, setor) {
+      var lg = String(login).toLowerCase();
+      for (var i = 0; i < c.usuarios.length; i++) {
+        if (String(c.usuarios[i].login).toLowerCase() === lg) {
+          if (setor) {
+            c.usuarios[i].setor = String(setor);
+            /* o padrao tem que estar entre os setores liberados */
+            var lib = c.usuarios[i].setores;
+            if (lib && lib.indexOf(String(setor)) === -1) lib.push(String(setor));
+          } else delete c.usuarios[i].setor;
+        }
+      }
+      return c;
+    },
+
+    /* setores de Apontamentos que o usuario ve (texto claro).
+       lista vazia/ausente = ve todos. Se o padrao ficar de fora, sai. */
+    setSetores: function (c, login, setores) {
+      var lg = String(login).toLowerCase();
+      for (var i = 0; i < c.usuarios.length; i++) {
+        if (String(c.usuarios[i].login).toLowerCase() === lg) {
+          var u = c.usuarios[i];
+          if (setores && setores.length) {
+            u.setores = setores.map(String);
+            if (u.setor && u.setores.indexOf(u.setor) === -1) delete u.setor;
+          } else delete u.setores;
         }
       }
       return c;
@@ -337,6 +389,8 @@ var Auth = (function () {
     usuario: usuario,
     podeVer: podeVer,
     podeEditar: podeEditar,
+    setorPadrao: setorPadrao,
+    setoresPermitidos: setoresPermitidos,
     MODULOS_COM_EDICAO: Object.freeze(MODULOS_COM_EDICAO.slice()),
     configNuvem: configNuvem,
     admin: admin

@@ -111,6 +111,16 @@ window.MODULOS = [
     tipo: 'tvs'
   },
   {
+    id: 'apontamentos',
+    nome: 'Apontamentos',
+    desc: 'Apontamentos de produção por setor: Usinagem, Corte Tubo, Corte Chapa, Pré Montagem, Montagem 1, Banho, Pintura, Montagem Final e Tapeçaria.',
+    icone: '📝',
+    titulo: 'Apontamentos',
+    viewInicial: 'apontamentos-setores',
+    pronto: true,
+    tipo: 'apontamentos'
+  },
+  {
     id: 'banco',
     nome: 'Banco de Dados',
     desc: 'Backup completo, estrutura das tabelas, endereço da nuvem e notificações.',

@@ -5,7 +5,7 @@
 (function () {
 'use strict';
 
-var APP_VERSION = '3.16';
+var APP_VERSION = '3.20';
 
 /* ---------------------------------------------------------
    Atalhos DOM
@@ -315,6 +315,7 @@ function motorDoTipo(tipo) {
   if (tipo === 'faltas') return window.ModuloFaltas;
   if (tipo === 'kits') return window.ModuloKits;
   if (tipo === 'fluxo') return window.ModuloFluxo;
+  if (tipo === 'apontamentos') return window.ModuloApontamentos;
   if (tipo === 'banco') return window.ModuloBanco;
   if (tipo === 'tvs') return window.ModuloTvs;
   return null;
@@ -327,6 +328,7 @@ window.motorDoTipo = motorDoTipo;
 function motoresAtivos() {
   return [window.ModuloContagem, window.ModuloEficiencia,
           window.ModuloFaltas, window.ModuloKits, window.ModuloFluxo,
+          window.ModuloApontamentos,
           window.ModuloBanco, window.ModuloTvs].filter(Boolean);
 }
 

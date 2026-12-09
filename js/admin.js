@@ -77,6 +77,8 @@ function marcados(raiz, k) {
 
 function pintarModsNovo() {
   var raiz = $('modsNovo');
+  $('uSetor').innerHTML = opcoesSetor('');
+  $('setoresNovo').innerHTML = caixasSetores(null);
   raiz.innerHTML = MODS.map(function (m) {
     return '<label><input type="checkbox" data-k="ver" value="' + m.id + '" checked> ' + m.nome + '</label>' +
            caixaEditar(m, '', false);
@@ -89,6 +91,32 @@ function pintarModsNovo() {
 function modsNovoSelecionados() { return marcados($('modsNovo'), 'ver'); }
 function editaNovoSelecionados() { return marcados($('modsNovo'), 'ed'); }
 
+/* Setor padrao em Apontamentos: a lista vem de js/apontamentos.js */
+function setoresApont() {
+  return (window.ModuloApontamentos && window.ModuloApontamentos.SETORES) || [];
+}
+
+function opcoesSetor(sel) {
+  return '<option value=""' + (sel ? '' : ' selected') + '>Sem padrão</option>' +
+    setoresApont().map(function (s) {
+      return '<option value="' + s.id + '"' + (s.id === sel ? ' selected' : '') + '>' + s.nome + '</option>';
+    }).join('');
+}
+
+/* Setores visiveis: sel = lista de ids liberados, ou null = todos */
+function caixasSetores(sel) {
+  return setoresApont().map(function (s) {
+    var on = !sel || sel.indexOf(s.id) !== -1;
+    return '<label><input type="checkbox" data-k="set" value="' + s.id + '"' + (on ? ' checked' : '') + '> ' + s.nome + '</label>';
+  }).join('');
+}
+
+/* todos marcados = sem restricao (lista vazia) */
+function setoresMarcados(raiz) {
+  var sel = marcados(raiz, 'set');
+  return sel.length === setoresApont().length ? [] : sel;
+}
+
 function pintarUsuarios() {
   var box = $('listaUsuarios');
   if (!cofre.usuarios.length) {
@@ -99,7 +127,10 @@ function pintarUsuarios() {
     var mods = u.mods || MODS.map(function (m) { return m.id; });
     var edita = u.edita || [];
     return '<div class="u"><div class="grow"><b>' + u.login + '</b><br>' +
-           '<small>' + (u.nome || '') + '</small></div>' +
+           '<small>' + (u.nome || '') + '</small><br>' +
+           '<label class="small muted">Setor padrão: <select data-setor-user="' + u.login + '">' + opcoesSetor(u.setor) + '</select></label><br>' +
+           '<small class="muted">Setores que vê:</small>' +
+           '<div class="mods" data-setores-box="' + u.login + '">' + caixasSetores(u.setores) + '</div></div>' +
            '<button class="x" data-rm="' + u.login + '" type="button">Remover</button>' +
            '<div class="mods">' + MODS.map(function (m) {
              var ed = edita.indexOf(m.id) !== -1;
@@ -115,6 +146,27 @@ function pintarUsuarios() {
       Auth.admin.setMods(cofre, lg, marcados(raiz, 'ver'), marcados(raiz, 'ed'));
       gerar();
       toast('Permissões de ' + lg + ' atualizadas.', 'ok');
+    });
+  });
+  Array.prototype.forEach.call(box.querySelectorAll('[data-setor-user]'), function (s) {
+    s.addEventListener('change', function () {
+      var lg = s.dataset.setorUser;
+      Auth.admin.setSetor(cofre, lg, s.value);
+      pintarUsuarios(); gerar();
+      toast('Setor padrão de ' + lg + ' atualizado.', 'ok');
+    });
+  });
+  Array.prototype.forEach.call(box.querySelectorAll('[data-setores-box]'), function (raiz) {
+    raiz.addEventListener('change', function () {
+      var lg = raiz.dataset.setoresBox;
+      if (!marcados(raiz, 'set').length) {
+        toast('Deixe pelo menos um setor marcado.', 'err');
+        pintarUsuarios();
+        return;
+      }
+      Auth.admin.setSetores(cofre, lg, setoresMarcados(raiz));
+      pintarUsuarios(); gerar();
+      toast('Setores de ' + lg + ' atualizados.', 'ok');
     });
   });
   Array.prototype.forEach.call(box.querySelectorAll('[data-rm]'), function (b) {
@@ -188,10 +240,14 @@ $('btnAddUser').addEventListener('click', function () {
   var sn = $('uSenha').value;
   if (!lg) { toast('Informe o login.', 'err'); return; }
   if (sn.length < 6) { toast('Senha muito curta (mínimo 6).', 'err'); return; }
+  var setoresSel = marcados($('setoresNovo'), 'set');
+  if (!setoresSel.length) { toast('Marque pelo menos um setor.', 'err'); return; }
+  var padraoSel = $('uSetor').value;
+  if (padraoSel && setoresSel.indexOf(padraoSel) === -1) { toast('O setor padrão precisa estar entre os setores marcados.', 'err'); return; }
 
   var btn = this;
   btn.disabled = true; btn.textContent = 'Salvando...';
-  Auth.admin.addUsuario(cofre, mestraBytes, { login: lg, nome: nm, senha: sn, mods: modsNovoSelecionados(), edita: editaNovoSelecionados() })
+  Auth.admin.addUsuario(cofre, mestraBytes, { login: lg, nome: nm, senha: sn, mods: modsNovoSelecionados(), edita: editaNovoSelecionados(), setor: padraoSel, setores: setoresMarcados($('setoresNovo')) })
     .then(function () {
       $('uLogin').value = ''; $('uNome').value = ''; $('uSenha').value = '';
       pintarModsNovo();

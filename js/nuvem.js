@@ -1129,7 +1129,55 @@ var Nuvem = (function () {
     obterImagem: function (id) { return tvRpc('tv_obter_imagem', { p_id: id }); }
   };
 
+  /* Apontamentos > Corte Chapa (laser): leitura direta da tabela, escritas por
+     RPC. Horas em HHMM (ex.: 1530). Ver supabase/patch_apontamentos_laser.sql.
+     abrir() devolve {ok:false, conflito:true, aberto:{...}} se a maquina ja tem
+     algo aberto e encerrar nao foi pedido. */
+  var laser = {
+    /* abertos + ultimos 3 dias (o banco limpa o resto no ciclo do Apps Script) */
+    listar: function () {
+      return req('/laser_apontamentos?select=*&order=criado_em.desc&limit=500')
+        .then(function (l) { return l || []; });
+    },
+    abrir: function (d) {
+      return req('/rpc/laser_abrir', {
+        method: 'POST',
+        body: {
+          p_id: d.id,
+          p_maquina: d.maquina,
+          p_tipo: d.tipo,
+          p_cod: d.cod || null,
+          p_chapa: d.chapa || null,
+          p_qtd: d.qtd == null ? null : Number(d.qtd),
+          p_ini: d.ini,
+          p_encerrar: !!d.encerrar,
+          p_usuario: d.usuario || null,
+          p_aparelho: aparelho()
+        }
+      });
+    },
+    finalizar: function (d) {
+      return req('/rpc/laser_finalizar', {
+        method: 'POST',
+        body: {
+          p_id: d.id,
+          p_fim: d.fim,
+          p_qtd: d.qtd == null ? null : Number(d.qtd),
+          p_usuario: d.usuario || null,
+          p_aparelho: aparelho()
+        }
+      });
+    },
+    descartar: function (id) {
+      return req('/rpc/laser_descartar', { method: 'POST', body: { p_id: id } });
+    },
+    reenviar: function (id) {
+      return req('/rpc/laser_reenviar', { method: 'POST', body: { p_id: id } });
+    }
+  };
+
   return {
+    laser: laser,
     fluxoDia: fluxoDia,
     fluxoPeriodo: fluxoPeriodo,
     fluxoFontes: fluxoFontes,

@@ -6,8 +6,8 @@
    (PBKDF2-SHA256, 310000 rodadas). Sem senha valida,
    este arquivo nao serve para nada.
 
-   Usuarios: Matheus movio, Alan Marques, joao victor, Kauã, Gabriel B., Gabriel Kirschner, cesar, Norrany, Almoxarifado Frente, Matheus consultor, clayton alves, odair strada
-   Gerado em: 02/12/2026, 09:27:32
+   Usuarios: Matheus movio, Alan Marques, joao victor, Kauã, Gabriel B., Gabriel Kirschner, cesar, Norrany, Almoxarifado Frente, Matheus consultor, clayton alves, odair strada, Corte chapa
+   Gerado em: 09/12/2026, 09:53:20
    ========================================================= */
 var COFRE = {
   "v": 1,
@@ -35,6 +35,7 @@ var COFRE = {
         "kits",
         "fluxo",
         "tvs",
+        "apontamentos",
         "banco"
       ],
       "edita": [
@@ -216,6 +217,23 @@ var COFRE = {
         "fluxo"
       ],
       "edita": []
+    },
+    {
+      "login": "Corte chapa",
+      "nome": "Corte chapa",
+      "salt": "JkNlNlGL9nb288J+zRfKIw==",
+      "env": {
+        "iv": "4Elxs2dM1n8GD2KQ",
+        "ct": "lANh5YLBQeUyRbD8oKGQZ184LykCSb0roqZNwbVzUyE4v6FBgP17M4lbZ13KWmzi"
+      },
+      "mods": [
+        "apontamentos"
+      ],
+      "edita": [],
+      "setor": "corte-chapa",
+      "setores": [
+        "corte-chapa"
+      ]
     }
   ]
 };
