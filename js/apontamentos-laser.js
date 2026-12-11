@@ -352,6 +352,8 @@ window.ApontamentosLaser = (function () {
 
     function tick() {
       if (document.hidden || enviando) return;
+      var h = new Date().getHours();   /* horario de funcionamento: auto-refresh so das 4h as 20h */
+      if (h < 4 || h >= 20) return;
       var v = $('view-' + cfg.view);
       if (!v || !v.classList.contains('active')) return;
       carregar();
