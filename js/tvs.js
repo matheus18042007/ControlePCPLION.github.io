@@ -23,7 +23,7 @@ window.ModuloTvs = (function () {
   ];
   function ehInd(k) { return typeof k === 'string' && k.indexOf('ind_') === 0; }
   var previas = {};           // id da imagem -> data URL (prévia no editor)
-  var ONLINE_MS = 60000;      // online = visto nos últimos 60 s (contrato)
+  var ONLINE_MS = 150000;     // online = visto nos últimos 150 s (TV consulta a cada 60 s; tolera 1 ciclo perdido)
   var CICLO_MS = 15000;       // atualiza a lista a cada 15 s com o módulo aberto
 
   function nomeTipo(k) {
