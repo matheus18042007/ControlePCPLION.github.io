@@ -104,10 +104,34 @@ window.ModuloFluxo = (function () {
     var $ = P.$, esc = P.esc, toast = P.toast, num = P.fmtNum;
     var id = cfg.id;                      // 'fluxo'
     var montado = false;
+    var vista = '';                       // view aberta agora (aoMostrarView)
+    /* empresa: 'vg', 'pba' ou 'ambas' (soma as duas). Uma só escolha para Dia e Dashboard,
+       lembrada no aparelho. Tabelas por empresa: supabase/patch_fluxo_empresas.sql */
+    var EMPRESAS = [{ k: 'vg', n: 'VG' }, { k: 'pba', n: 'PBA' }, { k: 'ambas', n: 'Ambas' }];
+    var CHAVE_EMP = id + '_empresa';
+    function empresaSalva() {
+      var e = '';
+      try { e = localStorage.getItem(CHAVE_EMP) || ''; } catch (_) { /* sem storage */ }
+      return EMPRESAS.some(function (x) { return x.k === e; }) ? e : 'vg';
+    }
+    function nomeEmpresa(k) {
+      for (var i = 0; i < EMPRESAS.length; i++) if (EMPRESAS[i].k === k) return EMPRESAS[i].n;
+      return k;
+    }
     var estado = {
       dia: isoDia(new Date()), linhas: [], fontes: {}, carregando: false, ocupado: false,
-      erro: '', aviso: '', seq: 0, abertos: {}, opsAbertos: {}
+      erro: '', aviso: '', seq: 0, abertos: {}, opsAbertos: {}, empresa: empresaSalva()
     };
+    /* empresas reais da escolha atual */
+    function empresasSel() {
+      return estado.empresa === 'ambas' ? ['vg', 'pba'] : [estado.empresa];
+    }
+    /* chama fn(empresa) para cada empresa da escolha e junta as listas */
+    function lerEmpresas(fn) {
+      return Promise.all(empresasSel().map(fn)).then(function (rs) {
+        return rs.reduce(function (a, r) { return a.concat(r || []); }, []);
+      });
+    }
     var dash = {
       modo: 'semana', ref: isoDia(new Date()), setor: '', linhas: [], chave: '', cache: {},
       carregando: false, progresso: 0, erro: '', seq: 0, todas: false
@@ -167,10 +191,16 @@ window.ModuloFluxo = (function () {
       }).join('') + '</div>' : '';
 
       $(id + 'Setores').innerHTML = setores.map(function (s) {
-        var f = estado.fontes[s.k] || {};
+        /* fontes do setor: uma por empresa da escolha (em Ambas, cada uma com prefixo) */
+        var fs = estado.fontes[s.k] || [];
+        var pref = function (f) { return estado.empresa === 'ambas' ? nomeEmpresa(f.empresa) + ': ' : ''; };
         var ls = por[s.k] || [];
         var v = soma(ls);
-        var info = f.sincronizado_em ? 'atualizado em ' + esc(dataHora(f.sincronizado_em)) : 'sem sincronização';
+        var info = fs.length ? fs.map(function (f) {
+          return pref(f) + (f.sincronizado_em ? 'atualizado em ' + esc(dataHora(f.sincronizado_em)) : 'sem sincronização');
+        }).join(' · ') : 'sem sincronização';
+        var erros = fs.filter(function (f) { return f.erro; })
+          .map(function (f) { return esc(pref(f) + f.erro); }).join('<br>');
         var temOp = ls.some(function (r) { return r.operador; });
         var corpo = ls.length ?
           tabelaMaquinas(ls) +
@@ -184,7 +214,7 @@ window.ModuloFluxo = (function () {
           '<span class="fluxo-sec-qtd' + (v ? '' : ' zero') + '">' + num(v) + '</span>' +
           '<span class="fluxo-chev" aria-hidden="true">&rsaquo;</span></div>' +
           '<div class="fluxo-barra"><i style="width:' + pct(v, max).toFixed(1) + '%;background:' + s.c + '"></i></div>' +
-          (f.erro ? '<div class="kits-status-erro small">' + esc(f.erro) + '</div>' : '') +
+          (erros ? '<div class="kits-status-erro small">' + erros + '</div>' : '') +
           '</summary><div class="fluxo-sec-corpo">' + corpo + '</div></details>';
       }).join('');
 
@@ -206,16 +236,18 @@ window.ModuloFluxo = (function () {
       return Promise.resolve().then(function () {
         var N = nv();
         return Promise.all([
-          N.fluxoDia(dia),
-          N.fluxoFontes().then(null, function () { return null; })   // sem fontes: só não mostra a hora
+          lerEmpresas(function (emp) { return N.fluxoDia(dia, emp); }),
+          lerEmpresas(function (emp) {
+            return N.fluxoFontes(emp).then(function (fs) {
+              return (fs || []).map(function (f) { f.empresa = emp; return f; });
+            }, function () { return []; });   // sem fontes: só não mostra a hora
+          })
         ]);
       }).then(function (r) {
-        if (seq !== estado.seq) return;      // o dia mudou no meio da leitura
+        if (seq !== estado.seq) return;      // o dia (ou a empresa) mudou no meio da leitura
         estado.linhas = r[0] || [];
-        if (r[1]) {
-          estado.fontes = {};
-          r[1].forEach(function (f) { estado.fontes[f.setor] = f; });
-        }
+        estado.fontes = {};
+        r[1].forEach(function (f) { (estado.fontes[f.setor] = estado.fontes[f.setor] || []).push(f); });
       }).then(null, function (e) {
         if (seq !== estado.seq) return;
         estado.linhas = [];
@@ -354,7 +386,8 @@ window.ModuloFluxo = (function () {
     }
 
     function carregarDash() {
-      var p = periodo(dash.modo, dash.ref), chave = p.de + '|' + p.ate, seq = ++dash.seq;
+      var p = periodo(dash.modo, dash.ref), seq = ++dash.seq;
+      var chave = estado.empresa + '|' + p.de + '|' + p.ate;
       if (dash.chave !== chave) { dash.linhas = []; dash.chave = chave; }
       dash.erro = '';
       if (dash.cache[chave]) {
@@ -364,13 +397,23 @@ window.ModuloFluxo = (function () {
       }
       dash.carregando = true; dash.progresso = 0;
       renderDash();
+      var lidas = {};                        // linhas lidas por empresa (progresso somado)
       return Promise.resolve().then(function () {
-        return nv().fluxoPeriodo(p.de, p.ate, function (n) {
-          if (seq === dash.seq) { dash.progresso = n; statusDash(); }
+        var N = nv();
+        return lerEmpresas(function (emp) {
+          return N.fluxoPeriodo(p.de, p.ate, function (n) {
+            lidas[emp] = n;
+            if (seq !== dash.seq) return;
+            dash.progresso = Object.keys(lidas).reduce(function (a, k) { return a + lidas[k]; }, 0);
+            statusDash();
+          }, emp);
         });
       }).then(function (ls) {
         if (seq !== dash.seq) return;
-        dash.linhas = ls || [];
+        ls = ls || [];
+        /* em Ambas as listas vêm uma depois da outra: reordena por data */
+        if (estado.empresa === 'ambas') ls.sort(function (a, b) { return a.data < b.data ? -1 : a.data > b.data ? 1 : 0; });
+        dash.linhas = ls;
         dash.cache[chave] = dash.linhas;
       }, function (e) {
         if (seq !== dash.seq) return;
@@ -400,11 +443,14 @@ window.ModuloFluxo = (function () {
       if (estado.ocupado) return;
       estado.ocupado = true; estado.aviso = ''; estado.erro = '';
       render(); statusDash();
-      Promise.resolve().then(function () { return nv().fluxoFontes(); }).then(function (fs) {
+      Promise.resolve().then(function () {
+        var N = nv();
+        return lerEmpresas(function (emp) { return N.fluxoFontes(emp); });   // só as planilhas da empresa escolhida
+      }).then(function (fs) {
         var urls = (fs || []).map(function (f) { return String(f.url || '').trim(); })
           .filter(function (u) { return /\/exec$/.test(u); });
         if (!urls.length) {
-          estado.aviso = 'Nenhuma planilha registrada. Abra uma vez o link do web app (/exec) de cada planilha para registrá-la.';
+          estado.aviso = 'Nenhuma planilha registrada (' + nomeEmpresa(estado.empresa) + '). Abra uma vez o link do web app (/exec) de cada planilha para registrá-la.';
           toast('Nenhuma planilha registrada', 'err');
           return;
         }
@@ -426,10 +472,18 @@ window.ModuloFluxo = (function () {
       if (montado) return;
       montado = true;
 
+      var opcoesEmp = EMPRESAS.map(function (e) {
+        return '<option value="' + e.k + '">' + e.n + '</option>';
+      }).join('');
+      /* uma caixa por empresa real (sem "Ambas") */
+      var opcoesNotif = EMPRESAS.filter(function (e) { return e.k !== 'ambas'; }).map(function (e) {
+        return '<label class="check"><input type="checkbox" data-emp="' + e.k + '" disabled> ' + e.n + '</label>';
+      }).join('');
       var wrap = document.createElement('div');
       wrap.innerHTML = [
         '<section id="view-' + id + '-dia" class="view" data-modulo="' + id + '">',
         '  <div class="kits-topo">',
+        '    <select id="' + id + 'Emp" class="kits-select fluxo-emp" aria-label="Empresa">' + opcoesEmp + '</select>',
         '    <button id="' + id + 'Ant" class="pill" type="button" aria-label="Dia anterior">&lsaquo;</button>',
         '    <input id="' + id + 'Dia" type="date" class="kits-select" aria-label="Dia">',
         '    <button id="' + id + 'Prox" class="pill" type="button" aria-label="Próximo dia">&rsaquo;</button>',
@@ -440,12 +494,6 @@ window.ModuloFluxo = (function () {
         '    <div id="' + id + 'Total" class="fluxo-total">0</div>',
         '    <div id="' + id + 'Resumo"></div></div>',
         '  <div id="' + id + 'Setores"></div>',
-        '  <div class="card">',
-        '    <div class="muted small">Resumo no celular: todo dia às 07h30, com o total do dia anterior por setor.</div>',
-        '    <div class="kv"><span>Neste aparelho</span><b id="' + id + 'PushEstado">-</b></div>',
-        '    <button id="' + id + 'PushAtivar" class="btn primary block" type="button">Ativar resumo</button>',
-        '    <button id="' + id + 'PushEnviar" class="btn block hidden" type="button">Enviar resumo deste dia agora</button>',
-        '  </div>',
         '</section>',
         '<section id="view-' + id + '-dash" class="view" data-modulo="' + id + '">',
         '  <div class="kits-topo">',
@@ -457,6 +505,7 @@ window.ModuloFluxo = (function () {
         '    <button id="' + id + 'DAtualizar" class="pill" type="button">&#8635; Atualizar</button>',
         '  </div>',
         '  <div class="kits-topo">',
+        '    <select id="' + id + 'DEmp" class="kits-select fluxo-emp" aria-label="Empresa">' + opcoesEmp + '</select>',
         '    <button id="' + id + 'DAnt" class="pill" type="button" aria-label="Período anterior">&lsaquo;</button>',
         '    <input id="' + id + 'DRef" type="date" class="kits-select" aria-label="Data de referência">',
         '    <button id="' + id + 'DProx" class="pill" type="button" aria-label="Próximo período">&rsaquo;</button>',
@@ -465,6 +514,23 @@ window.ModuloFluxo = (function () {
         '  <div id="' + id + 'DRotulo" class="fluxo-rotulo"></div>',
         '  <div id="' + id + 'DStatus" class="muted small kits-status"></div>',
         '  <div id="' + id + 'DConteudo"></div>',
+        '</section>',
+        '<section id="view-' + id + '-cfg" class="view" data-modulo="' + id + '">',
+        '  <div class="card">',
+        '    <div class="muted small">Resumo no celular: todo dia às 07h30, com o total do dia anterior por setor. VG e PBA chegam em notificações separadas.</div>',
+        '    <div class="kv"><span>Neste aparelho</span><b id="' + id + 'PushEstado">-</b></div>',
+        '    <button id="' + id + 'PushAtivar" class="btn primary block" type="button">Ativar resumo</button>',
+        '    <div class="muted small">Receber o resumo de:</div>',
+        '    <div id="' + id + 'PushEmps">' + opcoesNotif + '</div>',
+        '  </div>',
+        '  <div id="' + id + 'PushEnvio" class="card hidden">',
+        '    <div class="muted small">Enviar o resumo agora (para quem escolheu a empresa):</div>',
+        '    <div class="kits-topo">',
+        '      <select id="' + id + 'PushEEmp" class="kits-select fluxo-emp" aria-label="Empresa do envio">' + opcoesEmp + '</select>',
+        '      <input id="' + id + 'PushEDia" type="date" class="kits-select" aria-label="Dia do envio">',
+        '    </div>',
+        '    <button id="' + id + 'PushEnviar" class="btn block" type="button">Enviar resumo agora</button>',
+        '  </div>',
         '</section>'
       ].join('\n');
       var main = $('main');
@@ -476,7 +542,8 @@ window.ModuloFluxo = (function () {
       nav.setAttribute('data-modulo', id);
       nav.innerHTML =
         '<button class="tab active" data-view="' + id + '-dia" type="button"><span>&#127981;</span>Dia</button>' +
-        '<button class="tab" data-view="' + id + '-dash" type="button"><span>&#128202;</span>Dashboard</button>';
+        '<button class="tab" data-view="' + id + '-dash" type="button"><span>&#128202;</span>Dashboard</button>' +
+        '<button class="tab" data-view="' + id + '-cfg" type="button"><span>&#9881;</span>Ajustes</button>';
       document.body.appendChild(nav);
 
       /* abas próprias: o ligarEventos() do app.js já rodou antes destas existirem */
@@ -484,6 +551,24 @@ window.ModuloFluxo = (function () {
         var b = ev.target.closest('.tab');
         if (b && P.mostrarView) P.mostrarView(b.dataset.view);
       });
+
+      /* empresa: mesmo dropdown nas duas abas, sempre sincronizados */
+      $(id + 'Emp').value = estado.empresa;
+      $(id + 'DEmp').value = estado.empresa;
+      function trocarEmpresa(ev) {
+        var e = ev.target.value;
+        if (e === estado.empresa || !EMPRESAS.some(function (x) { return x.k === e; })) return;
+        estado.empresa = e;
+        try { localStorage.setItem(CHAVE_EMP, e); } catch (_) { /* sem storage */ }
+        $(id + 'Emp').value = e;
+        $(id + 'DEmp').value = e;
+        estado.aviso = '';
+        dash.setor = ''; dash.todas = false;   // o setor escolhido pode não existir na outra empresa
+        /* só recarrega a aba visível; a outra recarrega sozinha ao ser aberta (aoMostrarView) */
+        if (vista === id + '-dash') carregarDash(); else carregar();
+      }
+      $(id + 'Emp').addEventListener('change', trocarEmpresa);
+      $(id + 'DEmp').addEventListener('change', trocarEmpresa);
 
       /* aba Dia */
       $(id + 'Ant').addEventListener('click', function () { irPara(somaDias(estado.dia, -1)); });
@@ -510,15 +595,39 @@ window.ModuloFluxo = (function () {
           .catch(function (e) { toast(e.message, 'err'); })
           .then(renderPush);
       });
+      /* quais empresas este aparelho recebe: salva a cada clique */
+      $(id + 'PushEmps').addEventListener('change', function (ev) {
+        var cx = ev.target.closest('input[data-emp]');
+        if (!cx || !window.Push) return;
+        var caixas = [].slice.call($(id + 'PushEmps').querySelectorAll('input[data-emp]'));
+        var lista = caixas.filter(function (c) { return c.checked; })
+          .map(function (c) { return c.getAttribute('data-emp'); });
+        if (!lista.length) {
+          cx.checked = true;
+          toast('Escolha ao menos uma empresa (ou desative o resumo)', 'err');
+          return;
+        }
+        caixas.forEach(function (c) { c.disabled = true; });
+        Push.fluxo.salvarEmpresas(lista).then(function () {
+          toast('Resumo: ' + lista.map(nomeEmpresa).join(' e '), 'ok');
+        }).catch(function (e) {
+          toast('Falha ao salvar: ' + e.message, 'err');
+        }).then(renderPush);
+      });
       $(id + 'PushEnviar').addEventListener('click', function () {
         if (!window.Nuvem || !Nuvem.push || !Nuvem.push.fluxoNotificar) return;
         var b = $(id + 'PushEnviar');
+        var dia = $(id + 'PushEDia').value || estado.dia;
+        var emp = $(id + 'PushEEmp').value;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) { toast('Escolha o dia', 'err'); return; }
         b.disabled = true;
-        Nuvem.push.fluxoNotificar(estado.dia).then(function (r) {
+        Nuvem.push.fluxoNotificar(dia, emp === 'ambas' ? '' : emp).then(function (r) {
+          var ems = r.empresas || {};
           if (r.motivo === 'cooldown') toast('Aguarde 1 minuto entre envios', 'err');
-          else if (!r.inscritos) toast('Nenhum aparelho ativou o resumo', 'err');
-          else toast('Resumo de ' + br(estado.dia) + ' enviado para ' + (r.enviadas || 0) +
-                     ' de ' + r.inscritos + ' aparelho(s)', 'ok');
+          else if (!r.inscritos) toast('Nenhum aparelho escolheu essa empresa', 'err');
+          else toast('Resumo de ' + br(dia) + ' enviado: ' + Object.keys(ems).map(function (k) {
+            return nomeEmpresa(k) + ' ' + (ems[k].enviadas || 0) + '/' + (ems[k].inscritos || 0);
+          }).join(', ') + ' aparelho(s)', r.enviadas ? 'ok' : 'err');
         }).catch(function (e) {
           toast('Falha ao enviar: ' + e.message, 'err');
         }).then(function () { b.disabled = false; });
@@ -571,7 +680,8 @@ window.ModuloFluxo = (function () {
     function renderPush() {
       var el = $(id + 'PushEstado'), b = $(id + 'PushAtivar');
       if (!el || !b) return;
-      $(id + 'PushEnviar').classList.toggle('hidden', !podeEnviar());
+      $(id + 'PushEnvio').classList.toggle('hidden', !podeEnviar());
+      var caixas = [].slice.call($(id + 'PushEmps').querySelectorAll('input[data-emp]'));
       if (!window.Push) { el.textContent = 'Não suportado'; b.disabled = true; return; }
       Push.fluxo.estado().then(function (s) {
         var ligado = s === 'Ativado';
@@ -580,7 +690,28 @@ window.ModuloFluxo = (function () {
         b.textContent = ligado ? 'Desativar resumo' : 'Ativar resumo';
         b.classList.toggle('primary', !ligado);
         b.disabled = !(ligado || s === 'Desativado');
+        /* desligado: ao ativar recebe as duas; as caixas só valem ligado */
+        if (!ligado || !Push.fluxo.empresas) {
+          caixas.forEach(function (c) { c.checked = true; c.disabled = true; });
+          return;
+        }
+        return Push.fluxo.empresas().then(function (lista) {
+          lista = lista || [];
+          caixas.forEach(function (c) {
+            c.checked = lista.indexOf(c.getAttribute('data-emp')) >= 0;
+            c.disabled = false;
+          });
+        });
+      }).catch(function () {
+        caixas.forEach(function (c) { c.disabled = true; });
       });
+    }
+
+    /* aba Ajustes: o envio parte do dia e da empresa vistos na aba Dia */
+    function abrirAjustes() {
+      $(id + 'PushEDia').value = estado.dia;
+      $(id + 'PushEEmp').value = estado.empresa;
+      renderPush();
     }
 
     var promessa = null;
@@ -591,9 +722,11 @@ window.ModuloFluxo = (function () {
         return promessa;
       },
       aoMostrarView: function (nome) {
+        vista = nome;
         if (!montado) return;
-        if (nome === id + '-dia') { carregar(); renderPush(); }
+        if (nome === id + '-dia') carregar();
         if (nome === id + '-dash') { dash.cache = {}; carregarDash(); }
+        if (nome === id + '-cfg') abrirAjustes();
       },
       fecharSheets: function () {}
     };

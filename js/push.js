@@ -155,6 +155,21 @@ var Push = (function () {
         }
         return Nuvem.push.fluxoRemover(sub.endpoint);
       });
+    },
+    /* empresas (vg/pba) que este aparelho recebe; null = não ativado */
+    empresas: function () {
+      if (!suportado() || !(window.Nuvem && Nuvem.ativa())) return Promise.resolve(null);
+      return inscricaoAtual().then(function (sub) {
+        if (!sub) return null;
+        return Nuvem.push.fluxoEmpresas(sub.endpoint);
+      });
+    },
+    salvarEmpresas: function (lista) {
+      return inscricaoAtual().then(function (sub) {
+        if (!sub) throw new Error('Ative o resumo neste aparelho primeiro');
+        if (!(window.Nuvem && Nuvem.ativa())) throw new Error('Faça login no cofre');
+        return Nuvem.push.fluxoPreferencias(sub.endpoint, lista);
+      });
     }
   };
 

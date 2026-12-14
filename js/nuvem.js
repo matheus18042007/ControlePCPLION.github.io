@@ -819,9 +819,27 @@ var Nuvem = (function () {
       }).then(function (r) { return r === true; });
     },
 
+    /* empresas cujo resumo este aparelho recebe (['vg','pba'], ['vg']...).
+       null = aparelho nao inscrito. Ver patch_fluxo_notificar_empresas.sql */
+    fluxoEmpresas: function (endpoint) {
+      return req('/rpc/fluxo_push_empresas', {
+        method: 'POST',
+        body: { p_endpoint: endpoint }
+      }).then(function (r) { return Array.isArray(r) ? r : null; });
+    },
+
+    fluxoPreferencias: function (endpoint, empresas) {
+      return req('/rpc/fluxo_push_preferencias', {
+        method: 'POST',
+        body: { p_endpoint: endpoint, p_empresas: empresas }
+      });
+    },
+
     /* botao "Enviar agora": manda o resumo do dia escolhido.
-       Diferente do notificar das Faltas, aqui o erro sobe para a tela. */
-    fluxoNotificar: function (dia) {
+       empresa 'vg'/'pba' = so ela; sem empresa = todas (cada uma so
+       para quem a escolheu). Diferente do notificar das Faltas, aqui o
+       erro sobe para a tela. */
+    fluxoNotificar: function (dia, empresa) {
       if (!ativa()) return Promise.reject(new Error('Nuvem nao configurada'));
       return fetch(cfg.url + '/functions/v1/fluxo-notificar', {
         method: 'POST',
@@ -830,7 +848,7 @@ var Nuvem = (function () {
           Authorization: 'Bearer ' + cfg.key,
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ forcar: true, data: dia }),
+        body: JSON.stringify(empresa ? { forcar: true, data: dia, empresa: empresa } : { forcar: true, data: dia }),
         cache: 'no-store'
       }).then(function (r) {
         return r.json().catch(function () { return null; }).then(function (j) {
