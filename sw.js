@@ -8,7 +8,7 @@
    Para publicar uma atualização: mudar CACHE_VERSION abaixo.
    ============================================================ */
 
-var CACHE_VERSION = 'pcp-lion-v3.21';
+var CACHE_VERSION = 'pcp-lion-v3.22';
 
 var ARQUIVOS = [
   './',

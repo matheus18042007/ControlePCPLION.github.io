@@ -1089,22 +1089,30 @@ var Nuvem = (function () {
     return puxarPaginado('/' + nome + '?select=*', null, aoProgredir);
   }
 
-  /* Fluxo de Producao: o app so le (fluxo_producao ja vem agregado por
+  /* Fluxo de Producao: o app so le (fluxo_producao_<empresa> ja vem agregado por
      setor+dia+operador+cod+maquina, entao a ordem abaixo e unica e estavel).
      Le qtd_ok (so maquinas com OK na planilha, igual a TV) com o nome qtd;
-     nos setores sem coluna OK o banco grava qtd_ok = qtd. */
-  function fluxoDia(dia) {
-    return puxarPaginado('/fluxo_producao?select=setor,operador,cod,maquina,qtd:qtd_ok&qtd_ok=neq.0&data=eq.' +
+     nos setores sem coluna OK o banco grava qtd_ok = qtd.
+     Uma tabela por empresa (supabase/patch_fluxo_empresas.sql): 'vg' ou 'pba'.
+     Sem empresa (ou valor desconhecido) le VG, que e o que o app sempre mostrou. */
+  var FLUXO_EMPRESAS = ['vg', 'pba'];
+  function fluxoSufixo(empresa) {
+    return FLUXO_EMPRESAS.indexOf(empresa) >= 0 ? empresa : 'vg';
+  }
+  function fluxoDia(dia, empresa) {
+    return puxarPaginado('/fluxo_producao_' + fluxoSufixo(empresa) +
+      '?select=setor,operador,cod,maquina,qtd:qtd_ok&qtd_ok=neq.0&data=eq.' +
       encodeURIComponent(dia) + '&order=setor,operador,cod,maquina');
   }
   /* periodo [de, ate] (inclusive) para o dashboard: sem operador, ordem pela chave */
-  function fluxoPeriodo(de, ate, aoProgredir) {
-    return puxarPaginado('/fluxo_producao?select=data,setor,cod,maquina,qtd:qtd_ok&qtd_ok=neq.0&data=gte.' +
+  function fluxoPeriodo(de, ate, aoProgredir, empresa) {
+    return puxarPaginado('/fluxo_producao_' + fluxoSufixo(empresa) +
+      '?select=data,setor,cod,maquina,qtd:qtd_ok&qtd_ok=neq.0&data=gte.' +
       encodeURIComponent(de) + '&data=lte.' + encodeURIComponent(ate) +
       '&order=data,setor,operador,cod,maquina', null, aoProgredir);
   }
-  function fluxoFontes() {
-    return req('/fluxo_fontes?select=*');
+  function fluxoFontes(empresa) {
+    return req('/fluxo_fontes_' + fluxoSufixo(empresa) + '?select=*');
   }
 
   /* TVs (app Indicador LION): tudo via RPC, ver CONTRATO.md do Indicador */
