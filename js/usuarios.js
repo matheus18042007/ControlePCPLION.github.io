@@ -7,7 +7,7 @@
    este arquivo nao serve para nada.
 
    Usuarios: Matheus movio, Alan Marques, joao victor, Kauã, Gabriel B., Gabriel Kirschner, cesar, Norrany, Almoxarifado Frente, Matheus consultor, clayton alves, odair strada, Corte chapa, Montagem PBA, Joao Lucas
-   Gerado em: 16/12/2026, 09:45:34
+   Gerado em: 16/12/2026, 14:02:41
    ========================================================= */
 var COFRE = {
   "v": 1,
@@ -41,7 +41,8 @@ var COFRE = {
       "edita": [
         "kits",
         "fluxo",
-        "tvs"
+        "tvs",
+        "kits_liberar"
       ]
     },
     {

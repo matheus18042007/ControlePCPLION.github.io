@@ -940,12 +940,42 @@ var Nuvem = (function () {
     });
   }
 
+  /* Liberar pelo app: marca KIT no espelho e enfileira para o Apps Script
+     gravar TRUE na coluna KIT da planilha (patch_kits_liberar.sql) */
+  function kitsLiberar(d) {
+    var ap = null;
+    try { ap = aparelho(); } catch (e) {}
+    return req('/rpc/kits_liberar', {
+      method: 'POST',
+      body: {
+        p_aba: d.aba,
+        p_linha: d.linha,
+        p_carga: d.carga == null ? null : d.carga,
+        p_produto: d.produto,
+        p_usuario: d.usuario || null,
+        p_aparelho: ap
+      }
+    }).then(null, function (e) {
+      if (/mudou|nao encontrada|em andamento/i.test(String(e && e.message))) e.status = 409;
+      throw e;
+    });
+  }
+
   /* mais recentes primeiro; filtro por aba so se informado */
   function kitsHistorico(d) {
     var o = d || {};
     return req('/kits_historico?select=*' +
       (o.aba ? '&aba=eq.' + encodeURIComponent(o.aba) : '') +
       '&order=criado_em.desc,id.desc&limit=' + (o.limite || 200));
+  }
+
+  /* métricas agregadas no servidor (patch_kits_metricas.sql); de/ate: 'AAAA-MM-DD' ou null */
+  function kitsMetricas(d) {
+    var o = d || {};
+    return req('/rpc/kits_metricas', {
+      method: 'POST',
+      body: { p_de: o.de || null, p_ate: o.ate || null }
+    });
   }
 
   /* ---------- sobras de kits ---------- */
@@ -1287,7 +1317,9 @@ var Nuvem = (function () {
     kitsLer: kitsLer,
     kitsLerTodas: kitsLerTodas,
     kitsSeparar: kitsSeparar,
+    kitsLiberar: kitsLiberar,
     kitsHistorico: kitsHistorico,
+    kitsMetricas: kitsMetricas,
     kitsCatalogo: kitsCatalogo,
     kitsSobras: kitsSobras,
     kitsSobrasHist: kitsSobrasHist,

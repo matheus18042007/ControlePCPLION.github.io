@@ -61,6 +61,9 @@ function abriuCofre() {
 var MOD_APONT = 'apontamentos';
 
 function comEdicao(id) { return Auth.MODULOS_COM_EDICAO.indexOf(id) !== -1; }
+/* permissoes extras por modulo, gravadas junto em "edita" (ex.: kits_liberar
+   = pode marcar a coluna KIT pelo app). Marcar a extra marca Ver do modulo. */
+var PERM_EXTRA = { kits: { id: 'kits_liberar', nome: 'liberar kits' } };
 
 /* mesmo criterio da aba PBA em js/apontamentos.js (id terminado em -pba) */
 function grupoSetor(s) { return /-pba$/.test(s.id) ? 'pba' : 'vg'; }
@@ -97,6 +100,8 @@ function htmlPainel(p) {
     var ver = ed || p.mods.indexOf(m.id) !== -1;
     return '<div class="it">' + caixa('ver', m.id, m.nome, ver) +
            (comEdicao(m.id) ? '<label class="ed"><input type="checkbox" data-k="ed" value="' + m.id + '"' + (ed ? ' checked' : '') + '> editar</label>' : '') +
+           (PERM_EXTRA[m.id] ? '<label class="ed"><input type="checkbox" data-k="lib" data-mod="' + m.id + '" value="' + PERM_EXTRA[m.id].id + '"' +
+             (p.edita.indexOf(PERM_EXTRA[m.id].id) !== -1 ? ' checked' : '') + '> ' + PERM_EXTRA[m.id].nome + '</label>' : '') +
            '</div>';
   }).join('');
   var grupos = { vg: '', pba: '' };
@@ -146,7 +151,17 @@ function sincPainel(raiz, motivo) {
 }
 
 function sincVerEdita(c) {
-  var raiz = c.closest('.perm'), ver = c.dataset.k === 'ver';
+  var raiz = c.closest('.perm');
+  if (c.dataset.k === 'lib') {
+    var v = raiz.querySelector('[data-k="ver"][value="' + c.dataset.mod + '"]');
+    if (v && c.checked) v.checked = true;
+    return;
+  }
+  if (c.dataset.k === 'ver' && !c.checked) {
+    Array.prototype.forEach.call(raiz.querySelectorAll('[data-k="lib"][data-mod="' + c.value + '"]'),
+      function (x) { x.checked = false; });
+  }
+  var ver = c.dataset.k === 'ver';
   var outro = raiz.querySelector('[data-k="' + (ver ? 'ed' : 'ver') + '"][value="' + c.value + '"]');
   if (!outro) return;
   if (ver && !c.checked) outro.checked = false;
@@ -158,7 +173,7 @@ function ligarPainel(raiz, aoMudar) {
   sincPainel(raiz, null);
   raiz.addEventListener('change', function (ev) {
     var c = ev.target, k = c.dataset.k;
-    if (k === 'ver' || k === 'ed') {
+    if (k === 'ver' || k === 'ed' || k === 'lib') {
       sincVerEdita(c);
       sincPainel(raiz, c.value === MOD_APONT ? 'ap' : null);
     } else if (k === 'set') sincPainel(raiz, 'set');
@@ -193,7 +208,7 @@ function lerPainel(raiz) {
   var sel = marcados(raiz, 'set');
   return {
     mods: marcados(raiz, 'ver'),
-    edita: marcados(raiz, 'ed'),
+    edita: marcados(raiz, 'ed').concat(marcados(raiz, 'lib')),
     /* todos marcados (ou sem Apontamentos) = lista vazia, sem restricao */
     setores: sel.length === setoresApont().length ? [] : sel,
     setor: raiz.querySelector('[data-k="padrao"]').value

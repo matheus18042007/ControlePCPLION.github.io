@@ -213,6 +213,13 @@ var Auth = (function () {
     return !!(u && u.edita && u.edita.indexOf(id) !== -1);
   }
 
+  /* Permissao extra (ex.: 'kits_liberar', marcada no admin.html): so com o id
+     em "edita". Estrita: cofre antigo/sem marca = false. */
+  function temPermissao(id) {
+    var u = sessao ? acharUsuario(sessao.login) : null;
+    return !!(u && u.edita && u.edita.indexOf(id) !== -1);
+  }
+
   /* Setor padrao do usuario no modulo Apontamentos (id do setor, ou ''
      se nao tiver). E so a tela em que ele abre; nao restringe acesso. */
   function setorPadrao() {
@@ -389,6 +396,7 @@ var Auth = (function () {
     usuario: usuario,
     podeVer: podeVer,
     podeEditar: podeEditar,
+    temPermissao: temPermissao,
     setorPadrao: setorPadrao,
     setoresPermitidos: setoresPermitidos,
     MODULOS_COM_EDICAO: Object.freeze(MODULOS_COM_EDICAO.slice()),

@@ -37,6 +37,9 @@ window.ModuloKits = (function () {
   var MESES = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
 
   /* estados derivados de KIT + ALMOX. FRENTE; a ordem é a ordem na lista */
+  /* valor da opção "Todas as semanas" no seletor de abas */
+  var TODAS_CARGAS = '__todas__';
+
   var ESTADOS = [
     { cod: 'liberado',   label: 'Liberado',   ordem: 0 },
     { cod: 'aguardando', label: 'Aguardando', ordem: 1 },
@@ -298,6 +301,8 @@ window.ModuloKits = (function () {
       abas: [], abasT: 0, aba: '',
       linhas: null, faltas: {}, t: 0, sync: 0,
       filtro: '', busca: '',
+      /* "Todas as semanas": lista e contadores de todas as semanas */
+      todasCargas: false,
       carregando: false, promessa: null, erro: '',
       alvo: null, ocupado: false, almFalta: 'frente', nomeAuto: false, editando: null,
       hist: null, histT: 0, histBusca: '', histCarregando: false, histErro: '',
@@ -307,7 +312,9 @@ window.ModuloKits = (function () {
       /* cargas que ainda podem receber o kit aberto na janela da sobra */
       sobDest: null,
       /* busca universal: linhas de todas as semanas, por aba */
-      todas: null, todasT: 0, todasCarregando: false, todasErro: false
+      todas: null, todasT: 0, todasCarregando: false, todasErro: false,
+      /* métricas (dashboard): período escolhido (dia, mes, ano, tudo) */
+      met: null, metT: 0, metPer: 'mes', metCarregando: false, metErro: ''
     };
     var cacheAba = {};
     var tDigita = null, tBusca = null;
@@ -325,6 +332,12 @@ window.ModuloKits = (function () {
       var A = window.Auth;
       if (!A || !A.podeEditar) return true;
       return !!A.podeEditar(id);
+    }
+    /* liberar kit (marca a coluna KIT): permissão extra 'kits_liberar' do admin */
+    function podeLiberar() {
+      var A = window.Auth;
+      if (!A || !A.temPermissao) return false;
+      return !!A.temPermissao('kits_liberar');
     }
     function operador() {
       try { return P.operador() || ''; } catch (e) { return ''; }
@@ -401,8 +414,46 @@ window.ModuloKits = (function () {
         estado.todasErro = true;
       }).then(function () {
         estado.todasCarregando = false;
-        if (estado.busca) renderLista();
+        /* sempre redesenha: o seletor esconde as semanas já concluídas */
+        renderLista();
+        pularConcluida();
       });
+    }
+
+    /* abas na ordem de exibição: a aberta primeiro, depois as demais;
+       em "Todas as semanas" ficam de fora as semanas já concluídas */
+    function ordemAbas() {
+      var ordem = [estado.aba].concat(estado.abas.filter(function (a) { return a !== estado.aba; }));
+      if (estado.todas) Object.keys(estado.todas).forEach(function (a) { if (ordem.indexOf(a) < 0) ordem.push(a); });
+      return ordem.filter(function (a) { return a && !(estado.todasCargas && semanaConcluida(a)); });
+    }
+
+    /* semana concluída: tem linhas de kit e todas já foram separadas.
+       Sem dados da semana ainda, conta como não concluída. */
+    function semanaConcluida(a) {
+      var ls = linhasDaAba(a);
+      if (!ls.length) return false;
+      var c = contar(ls);
+      return c.separado === c.total;
+    }
+
+    /* abas que aparecem no seletor (sem as concluídas) */
+    function abasVisiveis() {
+      return estado.abas.filter(function (a) { return !semanaConcluida(a); });
+    }
+
+    /* se a semana aberta já foi toda separada, passa para outra semana
+       (ou para "Todas as semanas" se não sobrar nenhuma). Não mexe com
+       busca ativa, janela aberta ou leitura em andamento. */
+    function pularConcluida() {
+      if (estado.todasCargas || norm(estado.busca) || estado.carregando || !estado.aba ||
+          algoAberto() || !semanaConcluida(estado.aba)) return;
+      var vis = abasVisiveis();
+      if (!vis.length) { estado.todasCargas = true; renderLista(); return; }
+      estado.aba = abaPadrao(vis, new Date());
+      estado.linhas = null;
+      estado.faltas = {};
+      carregar(false);
     }
 
     /* linhas de uma aba para a busca universal: a aba aberta vem de
@@ -433,6 +484,8 @@ window.ModuloKits = (function () {
       estado.erro = '';
       renderLista();
       try { garantirCatalogo(); } catch (e0) { console.warn('[kits] catalogo', e0); }
+      /* retrato de todas as semanas: diz quais já estão concluídas */
+      garantirTodas(!!forcar);
       estado.promessa = carregarAbas(!!forcar).then(function (abas) {
         estado.abas = abas;
         if (!abas.length) {
@@ -449,6 +502,7 @@ window.ModuloKits = (function () {
         estado.carregando = false;
         renderLista();
         try { P.atualizarStatusNuvem(); } catch (e2) {}
+        pularConcluida();
       });
       return estado.promessa;
     }
@@ -559,6 +613,20 @@ window.ModuloKits = (function () {
         '  </div>',
         '  <div id="' + id + 'SobStatus" class="muted small kits-status"></div>',
         '  <div id="' + id + 'SobItens" class="list"></div>',
+        '</section>',
+
+        /* ---------- ABA 4: MÉTRICAS ---------- */
+        '<section id="view-' + id + '-metricas" class="view" data-modulo="' + id + '">',
+        '  <div class="kits-topo">',
+        '    <div id="' + id + 'MetPer" class="fluxo-seg" role="group" aria-label="Período">',
+        '      <button class="pill" type="button" data-per="dia">Hoje</button>',
+        '      <button class="pill active" type="button" data-per="mes">Mês</button>',
+        '      <button class="pill" type="button" data-per="ano">Ano</button>',
+        '      <button class="pill" type="button" data-per="tudo">Tudo</button>',
+        '    </div>',
+        '    <button id="' + id + 'MetAtualizar" class="pill" type="button">&#8635; Atualizar</button>',
+        '  </div>',
+        '  <div id="' + id + 'MetCorpo"></div>',
         '</section>'
       ].join('\n');
       while (wrap.firstChild) main.appendChild(wrap.firstChild);
@@ -571,7 +639,8 @@ window.ModuloKits = (function () {
       nav.innerHTML = [
         '<button class="tab active" data-view="' + id + '-lista" type="button"><span>&#9745;</span>Kits</button>',
         '<button class="tab" data-view="' + id + '-historico" type="button"><span>&#8634;</span>Histórico</button>',
-        '<button class="tab" data-view="' + id + '-sobras" type="button"><span>&#8853;</span>Sobras</button>'
+        '<button class="tab" data-view="' + id + '-sobras" type="button"><span>&#8853;</span>Sobras</button>',
+        '<button class="tab" data-view="' + id + '-metricas" type="button"><span>&#128202;</span>Métricas</button>'
       ].join('');
       document.body.appendChild(nav);
 
@@ -706,17 +775,28 @@ window.ModuloKits = (function () {
     function renderControles() {
       var sel = $(id + 'Aba');
       if (sel) {
-        var chave = estado.abas.join('|') + '#' + estado.aba;
+        /* semanas concluídas somem do seletor; a aberta fica enquanto
+           estiver aberta (ex.: veio de um resultado da busca) */
+        var vis = abasVisiveis();
+        if (!estado.todasCargas && estado.aba && vis.indexOf(estado.aba) < 0) {
+          vis = estado.abas.filter(function (a) { return a === estado.aba || vis.indexOf(a) >= 0; });
+        }
+        var chave = vis.join('|') + '#' + estado.aba + '#' + estado.todasCargas;
         if (sel.getAttribute('data-chave') !== chave) {
-          sel.innerHTML = estado.abas.length ? estado.abas.map(function (a) {
-            return '<option value="' + esc(a) + '"' + (a === estado.aba ? ' selected' : '') + '>' + esc(a) + '</option>';
-          }).join('') : '<option value="">Sem abas</option>';
+          sel.innerHTML = estado.abas.length ?
+            '<option value="' + TODAS_CARGAS + '"' + (estado.todasCargas ? ' selected' : '') + '>Todas as semanas</option>' +
+            vis.map(function (a) {
+              return '<option value="' + esc(a) + '"' + (!estado.todasCargas && a === estado.aba ? ' selected' : '') + '>' + esc(a) + '</option>';
+            }).join('') : '<option value="">Sem abas</option>';
           sel.setAttribute('data-chave', chave);
         }
         sel.disabled = estado.carregando || !estado.abas.length;
       }
 
-      var c = contar(estado.linhas || []);
+      /* em "Todas as semanas" os contadores somam todas as semanas */
+      var c = contar(estado.todasCargas ?
+        ordemAbas().reduce(function (acc, a) { return acc.concat(linhasDaAba(a)); }, []) :
+        (estado.linhas || []));
       var fil = $(id + 'Filtros');
       if (fil) {
         var defs = [
@@ -765,7 +845,8 @@ window.ModuloKits = (function () {
         ? '<button type="button" class="btn primary kit-sep-btn" data-kit-sep="' + l.linha + '">Separar</button>'
         : '<span class="badge kit-badge ' + l.estado + '">' + labelEstado(l.estado) + '</span>';
       /* kit aguardando ainda não pode ser aberto */
-      var dataKit = l.estado === 'aguardando' ? '' : ' data-kit="' + l.linha + '"';
+      /* kit aguardando só abre para quem pode liberar */
+      var dataKit = (l.estado === 'aguardando' && !podeLiberar()) ? '' : ' data-kit="' + l.linha + '"';
       if (l.aba) dataKit += ' data-aba="' + esc(l.aba) + '"';
       return '<div class="li kit-li ' + l.estado + '"' + dataKit + '>' +
         '<div class="li-main">' +
@@ -802,12 +883,11 @@ window.ModuloKits = (function () {
         }).join('');
       }
 
-      /* com texto na busca: procura em todas as semanas, não só na aberta */
-      if (norm(estado.busca)) {
+      /* com texto na busca ou em "Todas as semanas": mostra todas as semanas */
+      if (norm(estado.busca) || estado.todasCargas) {
         garantirTodas(false);
-        var ordem = [estado.aba].concat(estado.abas.filter(function (a) { return a !== estado.aba; }));
-        if (estado.todas) Object.keys(estado.todas).forEach(function (a) { if (ordem.indexOf(a) < 0) ordem.push(a); });
-        var html = '', achados = 0, LIMITE = 300;
+        var ordem = ordemAbas();
+        var html = '', achados = 0, LIMITE = estado.todasCargas && !norm(estado.busca) ? 600 : 300;
         ordem.forEach(function (a) {
           if (achados >= LIMITE) return;
           var todasAba = linhasDaAba(a);
@@ -836,6 +916,153 @@ window.ModuloKits = (function () {
     /* =========================================================
        RENDER - histórico
        ========================================================= */
+    /* =========================================================
+       MÉTRICAS - dashboard (agregado no servidor: kits_metricas)
+       ========================================================= */
+    var MESES_CURTO = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+    var COR_SEP = 'var(--accent)', COR_LIB = 'var(--ok)';
+
+    function isoLocal(d) {
+      return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+    }
+
+    /* intervalo do período escolhido (data local do aparelho) */
+    function periodoMet() {
+      var h = new Date(), ate = isoLocal(h);
+      if (estado.metPer === 'dia') return { de: ate, ate: ate };
+      if (estado.metPer === 'mes') return { de: isoLocal(new Date(h.getFullYear(), h.getMonth(), 1)), ate: ate };
+      if (estado.metPer === 'ano') return { de: h.getFullYear() + '-01-01', ate: ate };
+      return { de: null, ate: null };
+    }
+
+    function carregarMetricas(forcar) {
+      if (!temAcesso()) { renderMetricas(); return Promise.resolve(); }
+      if (estado.metCarregando) return Promise.resolve();
+      if (!forcar && estado.met && cacheValido(estado.metT, Date.now(), CACHE_MS)) {
+        renderMetricas();
+        return Promise.resolve();
+      }
+      estado.metCarregando = true;
+      estado.metErro = '';
+      renderMetricas();
+      var p = periodoMet();
+      return Promise.resolve().then(function () {
+        return nv().kitsMetricas(p);
+      }).then(function (m) {
+        estado.met = m || null;
+        estado.metT = Date.now();
+      })['catch'](function (e) {
+        estado.metErro = msgErro(e);
+      }).then(function () {
+        estado.metCarregando = false;
+        renderMetricas();
+      });
+    }
+
+    function nMet(v) { return (Number(v) || 0).toLocaleString('pt-BR'); }
+
+    function kpiMet(valor, rotulo, sub) {
+      return '<div class="fluxo-kpi"><b>' + nMet(valor) + '</b><small>' + esc(rotulo) + '</small>' +
+        (sub ? '<small class="muted">' + esc(sub) + '</small>' : '') + '</div>';
+    }
+
+    function barraMet(rotulo, v, max, cor, extraHtml) {
+      var w = max > 0 && v > 0 ? Math.max(1, v / max * 100) : 0;
+      return '<div class="fluxo-hbar"><span class="rot" title="' + esc(rotulo) + '">' + extraHtml + esc(rotulo) + '</span>' +
+        '<span class="trilho"><i style="width:' + w.toFixed(1) + '%;background:' + cor + '"></i></span>' +
+        '<span class="val">' + nMet(v) + '</span></div>';
+    }
+
+    /* colunas lado a lado: separados x liberados */
+    function colunasMet(titulo, lista, rotuloDe, mostrarValor) {
+      var max = 0;
+      (lista || []).forEach(function (x) { max = Math.max(max, x.sep || 0, x.lib || 0); });
+      var h = function (v) { return max > 0 && v > 0 ? Math.max(2, v / max * 100) : 0; };
+      var cols = (lista || []).map(function (x, i) {
+        var tit = rotuloDe(x, i, true) + ': ' + nMet(x.sep) + ' separados, ' + nMet(x.lib) + ' liberados';
+        return '<div class="fluxo-col kmet-col" title="' + esc(tit) + '"><div class="area">' +
+          (mostrarValor && x.sep ? '<em style="bottom:calc(' + h(x.sep).toFixed(1) + '% + 2px)">' + nMet(x.sep) + '</em>' : '') +
+          '<i class="s" style="height:' + h(x.sep).toFixed(1) + '%"></i>' +
+          '<i class="l" style="height:' + h(x.lib).toFixed(1) + '%"></i>' +
+          '</div><small>' + esc(rotuloDe(x, i, false)) + '</small></div>';
+      }).join('');
+      return '<div class="card"><div class="fluxo-card-tit">' + esc(titulo) + '</div>' +
+        '<div class="fluxo-cols">' + cols + '</div>' +
+        '<div class="fluxo-legenda"><span><i style="background:' + COR_SEP + '"></i>Separados</span>' +
+        '<span><i style="background:' + COR_LIB + '"></i>Liberados</span></div></div>';
+    }
+
+    function renderMetricas() {
+      var el = $(id + 'MetCorpo');
+      if (!el) return;
+      if (!temAcesso()) { el.innerHTML = vazio('Sem acesso ao módulo Kits.'); return; }
+      if (estado.metCarregando && !estado.met) { el.innerHTML = vazio('Carregando métricas...'); return; }
+      var m = estado.met;
+      if (!m) { el.innerHTML = vazio(estado.metErro || 'Toque em Atualizar para ler as métricas.'); return; }
+
+      var c = m.cards || {}, per = m.periodo || {};
+      var nomePer = { dia: 'hoje', mes: 'no mês', ano: 'no ano', tudo: 'desde o início' }[estado.metPer];
+      var html = '';
+      if (estado.metErro) html += '<div class="muted small kits-status-erro">' + esc(estado.metErro) + ' (mostrando a última leitura)</div>';
+      if (estado.metCarregando) html += '<div class="muted small">Atualizando...</div>';
+
+      html += '<div class="fluxo-kpis">' +
+        kpiMet(c.sep_dia, 'Separados hoje', nMet(c.lib_dia) + ' liberados') +
+        kpiMet(c.sep_mes, 'Separados no mês', nMet(c.lib_mes) + ' liberados') +
+        kpiMet(c.sep_ano, 'Separados no ano', nMet(c.lib_ano) + ' liberados') +
+        kpiMet(per.anilheiro, 'Máquinas c/ anilheiro olímpico', nomePer) +
+        '</div>';
+
+      var media = per.dias ? (per.sep || 0) / per.dias : 0;
+      var pctAni = per.sep ? Math.round((per.anilheiro || 0) / per.sep * 100) : 0;
+      html += '<div class="card"><div class="fluxo-card-tit">Resumo <small class="muted">' + esc(nomePer) + '</small></div>' +
+        '<div class="kv"><span>Kits separados</span><b>' + nMet(per.sep) + '</b></div>' +
+        '<div class="kv"><span>Kits liberados</span><b>' + nMet(per.lib) + '</b></div>' +
+        '<div class="kv"><span>Dias com separação</span><b>' + nMet(per.dias) + '</b></div>' +
+        '<div class="kv"><span>Média por dia</span><b>' + media.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '</b></div>' +
+        '<div class="kv"><span>Com anilheiro olímpico</span><b>' + nMet(per.anilheiro) + ' (' + pctAni + '%)</b></div>' +
+        '</div>';
+
+      html += colunasMet('Últimos 30 dias', m.por_dia, function (x, i, longo) {
+        var p = String(x.k).split('-'), dn = Number(p[2]);
+        if (longo) return p[2] + '/' + p[1];
+        return (i === 0 || dn === 1 || dn % 5 === 0) ? String(dn) : '';
+      }, false);
+
+      html += colunasMet('Por mês (12 meses)', m.por_mes, function (x, i, longo) {
+        var p = String(x.k).split('-'), nome = MESES_CURTO[Number(p[1]) - 1] || p[1];
+        return longo ? nome + '/' + p[0] : nome;
+      }, true);
+
+      var anos = m.por_ano || [];
+      if (anos.length) {
+        var maxA = 0;
+        anos.forEach(function (a) { maxA = Math.max(maxA, a.sep || 0); });
+        html += '<div class="card"><div class="fluxo-card-tit">Por ano</div>' +
+          anos.map(function (a) {
+            return barraMet(String(a.k), a.sep, maxA, COR_SEP, '') +
+              '<div class="muted small kmet-sub">' + nMet(a.lib) + ' liberados</div>';
+          }).join('') + '</div>';
+      }
+
+      var top = m.top || [];
+      var maxT = top.length ? top[0].n : 0;
+      html += '<div class="card"><div class="fluxo-card-tit">Máquinas que mais saíram <small class="muted">' + esc(nomePer) + '</small></div>' +
+        (top.length ? top.map(function (t) {
+          return barraMet(t.produto || '(sem produto)', t.n, maxT, COR_SEP,
+            t.anilheiro ? '<span class="kmet-ani" title="Com anilheiro olímpico">A</span>' : '');
+        }).join('') : vazio('Nenhum kit separado no período.')) + '</div>';
+
+      var ani = m.anilheiros || [];
+      var maxN = ani.length ? ani[0].n : 0;
+      html += '<div class="card"><div class="fluxo-card-tit">Anilheiros olímpicos <small class="muted">' + esc(nomePer) + '</small></div>' +
+        (ani.length ? ani.map(function (a) {
+          return barraMet(a.nome || '-', a.n, maxN, 'var(--warn)', '');
+        }).join('') : vazio('Nenhuma máquina com anilheiro olímpico no período.')) + '</div>';
+
+      el.innerHTML = html;
+    }
+
     function renderHistorico() {
       var el = $(id + 'HistLista');
       if (!el) return;
@@ -1271,6 +1498,14 @@ window.ModuloKits = (function () {
         '<div class="lbl">Faltas vinculadas</div>' + fh;
 
       var ac = '';
+      if (l.estado === 'aguardando') {
+        ac += podeLiberar()
+          ? '<button id="' + id + 'DetLiberar" class="btn primary block" type="button">Liberar kit</button>'
+          : '<p class="muted small">Kit ainda não liberado.</p>';
+        ac += '<button id="' + id + 'DetFechar" class="btn ghost block" type="button">Fechar</button>';
+        $(id + 'DetAcoes').innerHTML = ac;
+        return;
+      }
       if (pode && l.estado === 'liberado') {
         ac += '<button id="' + id + 'DetSeparar" class="btn primary block" type="button">Separar este kit</button>';
       }
@@ -1288,7 +1523,7 @@ window.ModuloKits = (function () {
 
     function abrirDetalhe(linha) {
       var l = buscarLinha(linha);
-      if (!l || l.estado === 'aguardando') return;
+      if (!l || (l.estado === 'aguardando' && !podeLiberar())) return;
       estado.alvo = l;
       fecharFormFalta();
       pintarDetalhe();
@@ -1797,12 +2032,60 @@ window.ModuloKits = (function () {
     }
 
     /* =========================================================
+       LIBERAR (marca a coluna KIT na planilha via fila)
+       ========================================================= */
+    function liberarKit() {
+      if (estado.ocupado) return;
+      var l = estado.alvo;
+      if (!l || l.estado !== 'aguardando' || !podeLiberar()) return;
+      var nome = (l.carga ? l.carga + ' - ' : '') + (l.produto || '');
+      if (!window.confirm('Liberar o kit "' + nome + '"?\nIsso marca a coluna KIT na planilha.')) return;
+      var aba = estado.aba;
+      var btn = $(id + 'DetLiberar');
+      estado.ocupado = true;
+      if (btn) { btn.disabled = true; btn.textContent = 'Liberando...'; }
+
+      Promise.resolve().then(function () {
+        return nv().kitsLiberar({
+          aba: aba, linha: l.linha, produto: l.produto, carga: l.carga, usuario: operador()
+        });
+      }).then(function (res) {
+        l.kit = true;
+        l.estado = 'liberado';
+        toast(res && res.jaEstava ? 'Este kit já estava liberado' : 'Kit liberado', 'ok');
+        if (!(res && res.jaEstava)) { try { P.vibrar(40); } catch (e) {} }
+        estado.histT = 0;
+        renderLista();
+        pintarDetalhe();
+      })['catch'](function (e) {
+        toast(msgErro(e), 'err');
+        if (e && e.status === 409) {
+          $(id + 'SheetKit').classList.remove('open');
+          carregar(true);
+        }
+      }).then(function () {
+        estado.ocupado = false;
+        var b = $(id + 'DetLiberar');
+        if (b) { b.disabled = false; b.textContent = 'Liberar kit'; }
+      });
+    }
+
+    /* =========================================================
        EVENTOS
        ========================================================= */
     function ligarEventos() {
       /* abas próprias: o ligarEventos() do app.js já rodou antes destas existirem */
       qsa('#tabbar-' + id + ' .tab').forEach(function (t) {
         t.addEventListener('click', function () { P.mostrarView(t.dataset.view); });
+      });
+
+      $(id + 'MetAtualizar').addEventListener('click', function () { carregarMetricas(true); });
+      $(id + 'MetPer').addEventListener('click', function (ev) {
+        var b = ev.target.closest('[data-per]');
+        if (!b || b.getAttribute('data-per') === estado.metPer) return;
+        estado.metPer = b.getAttribute('data-per');
+        qsa('#' + id + 'MetPer [data-per]').forEach(function (x) { x.classList.toggle('active', x === b); });
+        carregarMetricas(true);
       });
 
       $(id + 'Atualizar').addEventListener('click', function () {
@@ -1815,6 +2098,13 @@ window.ModuloKits = (function () {
       document.addEventListener('visibilitychange', autoAtualizar);
 
       $(id + 'Aba').addEventListener('change', function (ev) {
+        if (ev.target.value === TODAS_CARGAS) {
+          estado.todasCargas = true;
+          garantirTodas(false);
+          renderLista();
+          return;
+        }
+        estado.todasCargas = false;
         estado.aba = ev.target.value;
         estado.linhas = null;
         estado.faltas = {};
@@ -1868,6 +2158,7 @@ window.ModuloKits = (function () {
         if (ev.target.closest('.janela-x')) { fecharSheets(); return; }
         if (ev.target.closest('#' + id + 'DetFechar')) { fecharSheets(); return; }
         if (ev.target.closest('#' + id + 'DetFalta')) { abrirFormFalta(); return; }
+        if (ev.target.closest('#' + id + 'DetLiberar')) { liberarKit(); return; }
         var be = ev.target.closest('[data-falta-edit]');
         if (be) { abrirEditarFalta(be.getAttribute('data-falta-edit')); return; }
         if (ev.target.closest('#' + id + 'DetSeparar')) {
@@ -1963,6 +2254,7 @@ window.ModuloKits = (function () {
         if (nome === id + '-lista') { renderLista(); carregar(false); }
         else if (nome === id + '-historico') { renderHistorico(); carregarHistorico(false); }
         else if (nome === id + '-sobras') { renderSobras(); carregarSobras(false, false); }
+        else if (nome === id + '-metricas') { renderMetricas(); carregarMetricas(false); }
       },
       fecharSheets: function () { if (montado) fecharSheets(); }
     };
