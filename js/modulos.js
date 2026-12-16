@@ -14,7 +14,6 @@ window.MODULOS = [
   {
     id: 'almox',
     nome: 'Almoxarifado PBA',
-    desc: 'Entrada e saída de estoque por QR Code. Itens, movimentações e estoque baixo.',
     icone: '📦',
     titulo: 'Almoxarifado',
     viewInicial: 'estoque',
@@ -23,7 +22,6 @@ window.MODULOS = [
   {
     id: 'quadro',
     nome: 'Contagem de Quadros VG',
-    desc: 'Contagem cíclica de quadros na produção. Banco próprio: quadros / movimentacoes_quadros.',
     icone: '🔢',
     titulo: 'Contagem de Quadros VG',
     viewInicial: 'quadro-cont',
@@ -36,7 +34,6 @@ window.MODULOS = [
   {
     id: 'maquinas',
     nome: 'Contagem de Máquinas VG',
-    desc: 'Contagem cíclica de máquinas na produção, com cor do quadro e da articulação. Banco próprio: maquinas / movimentacoes_maquinas.',
     icone: '🏋️',
     titulo: 'Contagem de Máquinas VG',
     viewInicial: 'maquinas-cont',
@@ -50,7 +47,6 @@ window.MODULOS = [
   {
     id: 'carenagem',
     nome: 'Carenagens VG',
-    desc: 'Contagem cíclica de carenagens. Banco próprio: carenagens / movimentacoes_carenagens.',
     icone: '🛡️',
     titulo: 'Carenagens VG',
     viewInicial: 'carenagem-cont',
@@ -63,7 +59,6 @@ window.MODULOS = [
   {
     id: 'eficiencia',
     nome: 'Eficiência VG',
-    desc: 'Controle diário de faltas e horas extras da produção, por setor. Histórico de 10 dias.',
     icone: '⏱️',
     titulo: 'Eficiência VG',
     viewInicial: 'eficiencia-dia',
@@ -73,7 +68,6 @@ window.MODULOS = [
   {
     id: 'faltas',
     nome: 'Faltas VG',
-    desc: 'Registro de faltas de peças, com base de componentes e aviso para todo mundo.',
     icone: '⚠️',
     titulo: 'Faltas VG',
     viewInicial: 'faltas-lista',
@@ -83,7 +77,6 @@ window.MODULOS = [
   {
     id: 'kits',
     nome: 'Kits',
-    desc: 'Separação de kits por máquina, com falta de componente',
     icone: '📋',
     titulo: 'Kits',
     viewInicial: 'kits-lista',
@@ -93,7 +86,6 @@ window.MODULOS = [
   {
     id: 'fluxo',
     nome: 'Fluxo de Produção',
-    desc: 'Produção do dia por setor (corte à montagem final), com operador, código e máquina.',
     icone: '🏭',
     titulo: 'Fluxo de Produção',
     viewInicial: 'fluxo-dia',
@@ -103,7 +95,6 @@ window.MODULOS = [
   {
     id: 'tvs',
     nome: 'TVs',
-    desc: 'Aprova e controla as TVs do Indicador LION: telas, recarregar e revogar (só administradores).',
     icone: '📺',
     titulo: 'TVs',
     viewInicial: 'tvs-lista',
@@ -113,7 +104,6 @@ window.MODULOS = [
   {
     id: 'apontamentos',
     nome: 'Apontamentos',
-    desc: 'Apontamentos de produção por setor: Usinagem, Corte Tubo, Corte Chapa, Pré Montagem, Montagem 1, Banho, Pintura, Montagem Final e Tapeçaria.',
     icone: '📝',
     titulo: 'Apontamentos',
     viewInicial: 'apontamentos-setores',
@@ -123,7 +113,6 @@ window.MODULOS = [
   {
     id: 'banco',
     nome: 'Banco de Dados',
-    desc: 'Backup completo, estrutura das tabelas, endereço da nuvem e notificações.',
     icone: '⚙️',
     titulo: 'Banco de Dados',
     viewInicial: 'banco-backup',

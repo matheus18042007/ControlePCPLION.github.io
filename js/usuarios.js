@@ -6,8 +6,8 @@
    (PBKDF2-SHA256, 310000 rodadas). Sem senha valida,
    este arquivo nao serve para nada.
 
-   Usuarios: Matheus movio, Alan Marques, joao victor, Kauã, Gabriel B., Gabriel Kirschner, cesar, Norrany, Almoxarifado Frente, Matheus consultor, clayton alves, odair strada, Corte chapa
-   Gerado em: 09/12/2026, 09:53:20
+   Usuarios: Matheus movio, Alan Marques, joao victor, Kauã, Gabriel B., Gabriel Kirschner, cesar, Norrany, Almoxarifado Frente, Matheus consultor, clayton alves, odair strada, Corte chapa, Montagem PBA, Joao Lucas
+   Gerado em: 16/12/2026, 09:45:34
    ========================================================= */
 var COFRE = {
   "v": 1,
@@ -53,7 +53,17 @@ var COFRE = {
         "ct": "tFJTVZzsVVNcfE5wbcD3V/e6Frqth5m7Idv3kIax3ShlPCiJEDqRLSwsHIlGPP29"
       },
       "mods": [
-        "almox"
+        "almox",
+        "fluxo",
+        "apontamentos"
+      ],
+      "edita": [],
+      "setores": [
+        "fluxo-pba",
+        "montagem-rolamentos-pba",
+        "pre-montagem-pba",
+        "montagem-pba",
+        "montagem-paineis-pba"
       ]
     },
     {
@@ -233,6 +243,49 @@ var COFRE = {
       "setor": "corte-chapa",
       "setores": [
         "corte-chapa"
+      ]
+    },
+    {
+      "login": "Montagem PBA",
+      "nome": "Montagem PBA",
+      "salt": "axSKH10mslsIcOVfj1YVIQ==",
+      "env": {
+        "iv": "LsiTzihHnUQTiMX9",
+        "ct": "Ax1WRkgnlFgbLg3ul9weahPg0e5GM5WGqrq1EOuOH7zCB8H5Airjq2MFCnicnaX0"
+      },
+      "mods": [
+        "apontamentos"
+      ],
+      "edita": [],
+      "setor": "montagem-pba",
+      "setores": [
+        "fluxo-pba",
+        "montagem-rolamentos-pba",
+        "pre-montagem-pba",
+        "montagem-pba",
+        "montagem-paineis-pba"
+      ]
+    },
+    {
+      "login": "Joao Lucas",
+      "nome": "Joao Lucas",
+      "salt": "ucIiN/AyNMqfPLlMoBk+Xg==",
+      "env": {
+        "iv": "HbDsBNonFV6p+z4c",
+        "ct": "8yaIeqaxXD0Mgh7hPnQK5CcaKeBleOQHeFkxz1nkS3JZpf5PayVnIokEmZ+7XiUO"
+      },
+      "mods": [
+        "almox",
+        "fluxo",
+        "apontamentos"
+      ],
+      "edita": [],
+      "setores": [
+        "fluxo-pba",
+        "montagem-rolamentos-pba",
+        "pre-montagem-pba",
+        "montagem-pba",
+        "montagem-paineis-pba"
       ]
     }
   ]

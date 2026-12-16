@@ -13,14 +13,17 @@
 window.ModuloFluxo = (function () {
   'use strict';
 
-  /* ordem do fluxo da fábrica (cor fixa por setor nos gráficos) */
+  /* ordem do fluxo da fábrica (cor fixa por setor nos gráficos).
+     emp: empresas onde o setor aparece (VG e PBA têm setores próprios) */
   var SETORES = [
-    { k: 'corte', n: 'Corte', c: '#ff8a1f' },
-    { k: 'pre_montagem', n: 'Pré-montagem', c: '#28c76f' },
-    { k: 'solda', n: 'Solda', c: '#ffc542' },
-    { k: 'banho', n: 'Banho', c: '#4dabf7' },
-    { k: 'pintura', n: 'Pintura', c: '#b197fc' },
-    { k: 'montagem_final', n: 'Montagem final', c: '#ff6b9a' }
+    { k: 'corte', n: 'Corte', c: '#ff8a1f', emp: ['vg'] },
+    { k: 'pre_montagem', n: 'Pré-montagem', c: '#28c76f', emp: ['vg', 'pba'] },
+    { k: 'solda', n: 'Solda', c: '#ffc542', emp: ['vg'] },
+    { k: 'banho', n: 'Banho', c: '#4dabf7', emp: ['vg'] },
+    { k: 'pintura', n: 'Pintura', c: '#b197fc', emp: ['vg'] },
+    { k: 'montagem_final', n: 'Montagem final', c: '#ff6b9a', emp: ['vg', 'pba'] },
+    { k: 'montagem_paineis', n: 'Montagem painéis', c: '#20c997', emp: ['pba'] },
+    { k: 'preparacao_rolamentos', n: 'Preparação rolamentos', c: '#fd7e14', emp: ['pba'] }
   ];
   var COR_OUTRO = '#8fa3b8';
   var MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho',
@@ -54,9 +57,11 @@ window.ModuloFluxo = (function () {
     for (var i = 0; i < SETORES.length; i++) if (SETORES[i].k === k) return SETORES[i].c;
     return COR_OUTRO;
   }
-  /* SETORES + setores novos que aparecerem no banco (não somem do total) */
-  function setoresDe(linhas) {
-    var ls = SETORES.slice();
+  /* SETORES das empresas escolhidas + setores novos que aparecerem no banco (não somem do total) */
+  function setoresDe(linhas, emps) {
+    var ls = SETORES.filter(function (s) {
+      return !emps || s.emp.some(function (e) { return emps.indexOf(e) !== -1; });
+    });
     linhas.forEach(function (r) {
       if (!ls.some(function (s) { return s.k === r.setor; })) ls.push({ k: r.setor, n: r.setor || '(sem setor)', c: COR_OUTRO });
     });
@@ -177,7 +182,7 @@ window.ModuloFluxo = (function () {
     }
 
     function render() {
-      var setores = setoresDe(estado.linhas), por = porSetor(estado.linhas);
+      var setores = setoresDe(estado.linhas, empresasSel()), por = porSetor(estado.linhas);
       var total = soma(estado.linhas);
       var max = 0;
       setores.forEach(function (s) { max = Math.max(max, soma(por[s.k] || [])); });
@@ -331,7 +336,7 @@ window.ModuloFluxo = (function () {
 
     function renderDash() {
       var p = periodo(dash.modo, dash.ref);
-      var setores = setoresDe(dash.linhas);
+      var setores = setoresDe(dash.linhas, empresasSel());
 
       Array.prototype.forEach.call($(id + 'Modo').querySelectorAll('[data-modo]'), function (b) {
         b.classList.toggle('active', b.getAttribute('data-modo') === dash.modo);
@@ -450,6 +455,8 @@ window.ModuloFluxo = (function () {
         var urls = (fs || []).map(function (f) { return String(f.url || '').trim(); })
           .filter(function (u) { return /\/exec$/.test(u); });
         if (!urls.length) {
+          /* PBA nao tem planilha: vem do app (Apontamentos > FLUXO-PBA); so recarrega */
+          if (estado.empresa === 'pba') return;
           estado.aviso = 'Nenhuma planilha registrada (' + nomeEmpresa(estado.empresa) + '). Abra uma vez o link do web app (/exec) de cada planilha para registrá-la.';
           toast('Nenhuma planilha registrada', 'err');
           return;

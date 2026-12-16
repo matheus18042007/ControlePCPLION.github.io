@@ -48,23 +48,25 @@ function abriuCofre() {
   gerar();
 }
 
-/* Modulos com permissao de edicao (Auth.MODULOS_COM_EDICAO) ganham a caixa
-   "Editar" ao lado de "Ver". Desmarcar Ver desmarca Editar; marcar Editar marca Ver.
-   data-k: 'ver' | 'ed'. Escopo: o container .mods mais proximo. */
+/* ---------- painel de permissoes ----------
+   Um componente so, usado no "novo usuario" e no card de cada usuario:
+   modulos (Ver / Editar) + setores de Apontamentos em blocos VG e PBA,
+   com Todos/Nenhum por bloco e Marcar/Desmarcar tudo no topo.
+   Modulos de Auth.MODULOS_COM_EDICAO ganham "editar": desmarcar Ver
+   desmarca Editar; marcar Editar marca Ver.
+   Elo setor <-> Apontamentos: com qualquer setor marcado, Apontamentos
+   fica marcado e travado (sem o modulo o usuario nao chega ao setor).
+   Desmarcar o ultimo setor tira Apontamentos; marcar Apontamentos sem
+   setor nenhum libera todos os setores. */
+var MOD_APONT = 'apontamentos';
+
 function comEdicao(id) { return Auth.MODULOS_COM_EDICAO.indexOf(id) !== -1; }
 
-function caixaEditar(m, attrs, marcado) {
-  return comEdicao(m.id)
-    ? '<label><input type="checkbox" data-k="ed" ' + attrs + ' value="' + m.id + '"' + (marcado ? ' checked' : '') + '> Editar</label>'
-    : '';
-}
+/* mesmo criterio da aba PBA em js/apontamentos.js (id terminado em -pba) */
+function grupoSetor(s) { return /-pba$/.test(s.id) ? 'pba' : 'vg'; }
 
-function sincVerEdita(c) {
-  var raiz = c.closest('.mods'), ver = c.dataset.k === 'ver';
-  var outro = raiz.querySelector('[data-k="' + (ver ? 'ed' : 'ver') + '"][value="' + c.value + '"]');
-  if (!outro) return;
-  if (ver && !c.checked) outro.checked = false;
-  if (!ver && c.checked) outro.checked = true;
+function setoresApont() {
+  return (window.ModuloApontamentos && window.ModuloApontamentos.SETORES) || [];
 }
 
 function marcados(raiz, k) {
@@ -75,46 +77,141 @@ function marcados(raiz, k) {
   return sel;
 }
 
-function pintarModsNovo() {
-  var raiz = $('modsNovo');
-  $('uSetor').innerHTML = opcoesSetor('');
-  $('setoresNovo').innerHTML = caixasSetores(null);
-  raiz.innerHTML = MODS.map(function (m) {
-    return '<label><input type="checkbox" data-k="ver" value="' + m.id + '" checked> ' + m.nome + '</label>' +
-           caixaEditar(m, '', false);
+function caixa(k, id, nome, on) {
+  return '<label><input type="checkbox" data-k="' + k + '" value="' + id + '"' + (on ? ' checked' : '') + '> ' + nome + '</label>';
+}
+
+function htmlBloco(tipo, titulo, itens) {
+  if (!itens) return '';
+  return '<div class="bloco" data-bloco="' + tipo + '"><div class="bloco-tit"><span>' + titulo + '</span>' +
+         '<span><button class="mini" type="button" data-acao="on">Todos</button> ' +
+         '<button class="mini" type="button" data-acao="off">Nenhum</button></span></div>' +
+         '<div class="grade">' + itens + '</div></div>';
+}
+
+/* p = { mods: [], edita: [], setores: [] ou null (= todos), setor: '' } */
+function htmlPainel(p) {
+  var temApont = p.mods.indexOf(MOD_APONT) !== -1 || p.edita.indexOf(MOD_APONT) !== -1;
+  var mods = MODS.map(function (m) {
+    var ed = p.edita.indexOf(m.id) !== -1;
+    var ver = ed || p.mods.indexOf(m.id) !== -1;
+    return '<div class="it">' + caixa('ver', m.id, m.nome, ver) +
+           (comEdicao(m.id) ? '<label class="ed"><input type="checkbox" data-k="ed" value="' + m.id + '"' + (ed ? ' checked' : '') + '> editar</label>' : '') +
+           '</div>';
   }).join('');
-  Array.prototype.forEach.call(raiz.querySelectorAll('[data-k]'), function (c) {
-    c.addEventListener('change', function () { sincVerEdita(c); });
+  var grupos = { vg: '', pba: '' };
+  setoresApont().forEach(function (s) {
+    var on = temApont && (!p.setores || !p.setores.length || p.setores.indexOf(s.id) !== -1);
+    grupos[grupoSetor(s)] += '<div class="it">' + caixa('set', s.id, s.nome, on) + '</div>';
+  });
+  return '<div class="perm-topo">' +
+         '<button class="mini forte" type="button" data-tudo="on">Marcar tudo</button>' +
+         '<button class="mini" type="button" data-tudo="off">Desmarcar tudo</button></div>' +
+         htmlBloco('mods', 'Módulos que pode ver', mods) +
+         htmlBloco('set', 'Apontamentos: setores VG', grupos.vg) +
+         htmlBloco('set', 'Apontamentos: setores PBA', grupos.pba) +
+         '<label class="lbl">Setor em que abre o Apontamentos</label>' +
+         '<select data-k="padrao" data-atual="' + (p.setor || '') + '"></select>' +
+         '<p class="muted small nota-ap oculto">Apontamentos fica marcado enquanto houver setor marcado.</p>';
+}
+
+/* motivo: 'set' (mexeu em setor), 'ap' (mexeu em Apontamentos) ou null */
+function sincPainel(raiz, motivo) {
+  var ap = raiz.querySelector('[data-k="ver"][value="' + MOD_APONT + '"]');
+  var sets = raiz.querySelectorAll('[data-k="set"]');
+  if (motivo === 'ap' && ap && ap.checked && !marcados(raiz, 'set').length) {
+    Array.prototype.forEach.call(sets, function (c) { c.checked = true; });
+  }
+  var algum = marcados(raiz, 'set').length > 0;
+  if (ap) {
+    if (algum) ap.checked = true;
+    else if (motivo === 'set') ap.checked = false;
+    ap.disabled = algum;
+    ap.parentNode.classList.toggle('travado', algum);
+    raiz.querySelector('.nota-ap').classList.toggle('oculto', !algum);
+  }
+  /* setor de abertura: so entre os setores marcados */
+  var sel = raiz.querySelector('[data-k="padrao"]');
+  var atual = sel.value || sel.dataset.atual || '';
+  sel.dataset.atual = '';
+  var lista = setoresApont().filter(function (s) {
+    var c = raiz.querySelector('[data-k="set"][value="' + s.id + '"]');
+    return c && c.checked;
+  });
+  if (!lista.some(function (s) { return s.id === atual; })) atual = '';
+  sel.innerHTML = '<option value="">Tela de escolha (sem padrão)</option>' + lista.map(function (s) {
+    return '<option value="' + s.id + '"' + (s.id === atual ? ' selected' : '') + '>' + s.nome + '</option>';
+  }).join('');
+  sel.disabled = !lista.length;
+}
+
+function sincVerEdita(c) {
+  var raiz = c.closest('.perm'), ver = c.dataset.k === 'ver';
+  var outro = raiz.querySelector('[data-k="' + (ver ? 'ed' : 'ver') + '"][value="' + c.value + '"]');
+  if (!outro) return;
+  if (ver && !c.checked) outro.checked = false;
+  if (!ver && c.checked) outro.checked = true;
+}
+
+/* liga os eventos; aoMudar(raiz) roda depois de cada alteracao */
+function ligarPainel(raiz, aoMudar) {
+  sincPainel(raiz, null);
+  raiz.addEventListener('change', function (ev) {
+    var c = ev.target, k = c.dataset.k;
+    if (k === 'ver' || k === 'ed') {
+      sincVerEdita(c);
+      sincPainel(raiz, c.value === MOD_APONT ? 'ap' : null);
+    } else if (k === 'set') sincPainel(raiz, 'set');
+    aoMudar(raiz);
+  });
+  raiz.addEventListener('click', function (ev) {
+    var b = ev.target.closest('button[data-acao], button[data-tudo]');
+    if (!b) return;
+    var on, alvo, motivo;
+    if (b.dataset.tudo) {
+      on = b.dataset.tudo === 'on';
+      if (!on && raiz.dataset.confirmar && !confirm('Tirar todas as permissões deste usuário? Ele não verá nenhum módulo.')) return;
+      alvo = raiz.querySelectorAll('input[type="checkbox"]');
+      motivo = on ? 'ap' : 'set';
+    } else {
+      var bloco = b.closest('.bloco');
+      on = b.dataset.acao === 'on';
+      /* "Todos" dos modulos marca so Ver; Editar continua escolha manual */
+      alvo = bloco.querySelectorAll(bloco.dataset.bloco === 'mods' && on ? '[data-k="ver"]' : 'input[type="checkbox"]');
+      motivo = bloco.dataset.bloco === 'set' ? 'set' : (on ? 'ap' : null);
+    }
+    Array.prototype.forEach.call(alvo, function (c) {
+      if (!on && c.disabled && motivo !== 'set') return; /* Apontamentos travado por setor */
+      c.checked = on;
+    });
+    sincPainel(raiz, motivo);
+    aoMudar(raiz);
   });
 }
 
-function modsNovoSelecionados() { return marcados($('modsNovo'), 'ver'); }
-function editaNovoSelecionados() { return marcados($('modsNovo'), 'ed'); }
-
-/* Setor padrao em Apontamentos: a lista vem de js/apontamentos.js */
-function setoresApont() {
-  return (window.ModuloApontamentos && window.ModuloApontamentos.SETORES) || [];
-}
-
-function opcoesSetor(sel) {
-  return '<option value=""' + (sel ? '' : ' selected') + '>Sem padrão</option>' +
-    setoresApont().map(function (s) {
-      return '<option value="' + s.id + '"' + (s.id === sel ? ' selected' : '') + '>' + s.nome + '</option>';
-    }).join('');
-}
-
-/* Setores visiveis: sel = lista de ids liberados, ou null = todos */
-function caixasSetores(sel) {
-  return setoresApont().map(function (s) {
-    var on = !sel || sel.indexOf(s.id) !== -1;
-    return '<label><input type="checkbox" data-k="set" value="' + s.id + '"' + (on ? ' checked' : '') + '> ' + s.nome + '</label>';
-  }).join('');
-}
-
-/* todos marcados = sem restricao (lista vazia) */
-function setoresMarcados(raiz) {
+function lerPainel(raiz) {
   var sel = marcados(raiz, 'set');
-  return sel.length === setoresApont().length ? [] : sel;
+  return {
+    mods: marcados(raiz, 'ver'),
+    edita: marcados(raiz, 'ed'),
+    /* todos marcados (ou sem Apontamentos) = lista vazia, sem restricao */
+    setores: sel.length === setoresApont().length ? [] : sel,
+    setor: raiz.querySelector('[data-k="padrao"]').value
+  };
+}
+
+function resumo(p) {
+  var temAp = p.mods.indexOf(MOD_APONT) !== -1;
+  var total = setoresApont().length;
+  var set = !temAp ? 'sem Apontamentos' : (p.setores.length ? p.setores.length + ' de ' + total + ' setores' : 'todos os setores');
+  return p.mods.length + ' de ' + MODS.length + ' módulos · ' + set;
+}
+
+function pintarModsNovo() {
+  var raiz = $('painelNovo');
+  raiz.innerHTML = htmlPainel({ mods: MODS.map(function (m) { return m.id; }), edita: [], setores: null, setor: '' });
+  if (!raiz.dataset.ligado) { raiz.dataset.ligado = '1'; ligarPainel(raiz, function () {}); }
+  else sincPainel(raiz, null);
 }
 
 function pintarUsuarios() {
@@ -124,50 +221,33 @@ function pintarUsuarios() {
     return;
   }
   box.innerHTML = cofre.usuarios.map(function (u) {
-    var mods = u.mods || MODS.map(function (m) { return m.id; });
-    var edita = u.edita || [];
-    return '<div class="u"><div class="grow"><b>' + u.login + '</b><br>' +
-           '<small>' + (u.nome || '') + '</small><br>' +
-           '<label class="small muted">Setor padrão: <select data-setor-user="' + u.login + '">' + opcoesSetor(u.setor) + '</select></label><br>' +
-           '<small class="muted">Setores que vê:</small>' +
-           '<div class="mods" data-setores-box="' + u.login + '">' + caixasSetores(u.setores) + '</div></div>' +
-           '<button class="x" data-rm="' + u.login + '" type="button">Remover</button>' +
-           '<div class="mods">' + MODS.map(function (m) {
-             var ed = edita.indexOf(m.id) !== -1;
-             return '<label><input type="checkbox" data-k="ver" data-user="' + u.login + '" value="' + m.id + '"' +
-                    (ed || mods.indexOf(m.id) !== -1 ? ' checked' : '') + '> ' + m.nome + '</label>' +
-                    caixaEditar(m, 'data-user="' + u.login + '"', ed);
-           }).join('') + '</div></div>';
+    return '<details class="u" data-login="' + u.login + '"><summary>' +
+           '<span class="grow"><b>' + u.login + '</b> <small>' + (u.nome || '') + '</small><br>' +
+           '<small class="res"></small></span><span class="abre">editar</span></summary>' +
+           '<div class="perm" data-confirmar="1"></div>' +
+           '<button class="x" data-rm="' + u.login + '" type="button">Remover usuário</button></details>';
   }).join('');
-  Array.prototype.forEach.call(box.querySelectorAll('[data-user]'), function (c) {
-    c.addEventListener('change', function () {
-      var lg = c.dataset.user, raiz = c.closest('.mods');
-      sincVerEdita(c);
-      Auth.admin.setMods(cofre, lg, marcados(raiz, 'ver'), marcados(raiz, 'ed'));
+  Array.prototype.forEach.call(box.querySelectorAll('details.u'), function (d) {
+    var lg = d.dataset.login, u = null;
+    cofre.usuarios.forEach(function (x) { if (x.login === lg) u = x; });
+    var raiz = d.querySelector('.perm');
+    raiz.innerHTML = htmlPainel({
+      mods: u.mods || MODS.map(function (m) { return m.id; }),
+      edita: u.edita || [],
+      setores: u.setores || null,
+      setor: u.setor || ''
+    });
+    var res = d.querySelector('.res');
+    ligarPainel(raiz, function () {
+      var p = lerPainel(raiz);
+      Auth.admin.setMods(cofre, lg, p.mods, p.edita);
+      Auth.admin.setSetores(cofre, lg, p.setores);
+      Auth.admin.setSetor(cofre, lg, p.setor);
+      res.textContent = resumo(p);
       gerar();
       toast('Permissões de ' + lg + ' atualizadas.', 'ok');
     });
-  });
-  Array.prototype.forEach.call(box.querySelectorAll('[data-setor-user]'), function (s) {
-    s.addEventListener('change', function () {
-      var lg = s.dataset.setorUser;
-      Auth.admin.setSetor(cofre, lg, s.value);
-      pintarUsuarios(); gerar();
-      toast('Setor padrão de ' + lg + ' atualizado.', 'ok');
-    });
-  });
-  Array.prototype.forEach.call(box.querySelectorAll('[data-setores-box]'), function (raiz) {
-    raiz.addEventListener('change', function () {
-      var lg = raiz.dataset.setoresBox;
-      if (!marcados(raiz, 'set').length) {
-        toast('Deixe pelo menos um setor marcado.', 'err');
-        pintarUsuarios();
-        return;
-      }
-      Auth.admin.setSetores(cofre, lg, setoresMarcados(raiz));
-      pintarUsuarios(); gerar();
-      toast('Setores de ' + lg + ' atualizados.', 'ok');
-    });
+    res.textContent = resumo(lerPainel(raiz));
   });
   Array.prototype.forEach.call(box.querySelectorAll('[data-rm]'), function (b) {
     b.addEventListener('click', function () {
@@ -240,14 +320,12 @@ $('btnAddUser').addEventListener('click', function () {
   var sn = $('uSenha').value;
   if (!lg) { toast('Informe o login.', 'err'); return; }
   if (sn.length < 6) { toast('Senha muito curta (mínimo 6).', 'err'); return; }
-  var setoresSel = marcados($('setoresNovo'), 'set');
-  if (!setoresSel.length) { toast('Marque pelo menos um setor.', 'err'); return; }
-  var padraoSel = $('uSetor').value;
-  if (padraoSel && setoresSel.indexOf(padraoSel) === -1) { toast('O setor padrão precisa estar entre os setores marcados.', 'err'); return; }
+  var perm = lerPainel($('painelNovo'));
+  if (!perm.mods.length) { toast('Marque pelo menos um módulo.', 'err'); return; }
 
   var btn = this;
   btn.disabled = true; btn.textContent = 'Salvando...';
-  Auth.admin.addUsuario(cofre, mestraBytes, { login: lg, nome: nm, senha: sn, mods: modsNovoSelecionados(), edita: editaNovoSelecionados(), setor: padraoSel, setores: setoresMarcados($('setoresNovo')) })
+  Auth.admin.addUsuario(cofre, mestraBytes, { login: lg, nome: nm, senha: sn, mods: perm.mods, edita: perm.edita, setor: perm.setor, setores: perm.setores })
     .then(function () {
       $('uLogin').value = ''; $('uNome').value = ''; $('uSenha').value = '';
       pintarModsNovo();

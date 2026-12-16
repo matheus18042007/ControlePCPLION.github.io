@@ -588,6 +588,8 @@ input:focus{border-color:var(--accent)}
 .fluxo-ops>summary{cursor:pointer;color:var(--accent-2);font-size:13px;margin:12px 0 6px}
 /* dashboard */
 .fluxo-seg{display:flex;gap:6px}
+/* dropdown de empresa (VG/PBA/Ambas) a esquerda da seta de data: largura fixa, nao divide espaco com a data */
+.kits-select.fluxo-emp{flex:0 0 auto;width:86px;padding:9px 6px}
 .fluxo-rotulo{font-weight:700;font-size:15px;margin:2px 2px 4px}
 .fluxo-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
 @media (min-width:720px){.fluxo-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
@@ -650,6 +652,7 @@ input:focus{border-color:var(--accent)}
 .lz-toque{display:block;margin-top:8px;font-size:12.5px;font-weight:700;color:var(--accent)}
 .lz-opts{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 6px}
 .lz-opts button{flex:1;min-width:120px;padding:14px 10px;font:inherit;font-weight:700;color:var(--txt);background:var(--card);border:1px solid var(--line);border-radius:11px;cursor:pointer}
+.lz-opts.lz-mini button{min-width:0;padding:9px 8px;font-size:12px;font-weight:600;line-height:1.25}
 .lz-opts button.on{background:var(--accent);border-color:var(--accent);color:#1a1206}
 .lz-info{margin:4px 0 8px}
 .lz-select{width:100%}

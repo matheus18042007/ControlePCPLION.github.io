@@ -1162,7 +1162,7 @@ var Nuvem = (function () {
   var laser = {
     /* abertos + ultimos 3 dias (o banco limpa o resto no ciclo do Apps Script) */
     listar: function () {
-      return req('/laser_apontamentos?select=*&order=criado_em.desc&limit=500')
+      return req('/apontamentos_vg?select=*&order=criado_em.desc&limit=500')
         .then(function (l) { return l || []; });
     },
     abrir: function (d) {
@@ -1202,8 +1202,77 @@ var Nuvem = (function () {
     }
   };
 
+  /* Apontamentos > setores PBA (Montagem-PBA e afins): leitura direta das
+     tabelas, escritas por RPC. O catalogo (montadores, maquinas, processos)
+     vem da planilha pelo Apps Script. Ver supabase/patch_apontamentos_pba.sql. */
+  var pba = {
+    listar: function (setor) {
+      return req('/pba_apontamentos?select=*&setor=eq.' + encodeURIComponent(setor) +
+        '&order=criado_em.desc&limit=300')
+        .then(function (l) { return l || []; });
+    },
+    catalogo: function (setor) {
+      return req('/pba_catalogo?select=dados,atualizado_em&setor=eq.' + encodeURIComponent(setor))
+        .then(function (l) { return (l && l[0]) || null; });
+    },
+    lancar: function (d) {
+      return req('/rpc/pba_lancar', {
+        method: 'POST',
+        body: {
+          p_id: d.id,
+          p_setor: d.setor,
+          p_data: d.data,
+          p_montador: d.montador,
+          p_descricao: d.descricao,
+          p_processo: d.processo || null,
+          p_qtd: d.qtd == null ? null : Number(d.qtd),
+          p_usuario: d.usuario || null,
+          p_aparelho: aparelho(),
+          p_ini: d.ini || null,
+          p_fim: d.fim || null
+        }
+      });
+    },
+    excluir: function (id) {
+      return req('/rpc/pba_excluir', { method: 'POST', body: { p_id: id } });
+    },
+    reenviar: function (id) {
+      return req('/rpc/pba_reenviar', { method: 'POST', body: { p_id: id } });
+    }
+  };
+
+  /* Apontamentos > FLUXO-PBA: o lider lanca maquina + montador do dia e o banco
+     recalcula fluxo_producao_pba. Ver supabase/patch_fluxo_pba_app.sql. */
+  var fluxoPba = {
+    listar: function (desde) {
+      return req('/fluxo_pba_lancamentos?select=*&data=gte.' + encodeURIComponent(desde) +
+        '&order=criado_em.desc&limit=500')
+        .then(function (l) { return l || []; });
+    },
+    lancar: function (d) {
+      return req('/rpc/fluxo_pba_lancar', {
+        method: 'POST',
+        body: {
+          p_id: d.id,
+          p_setor: d.setor,
+          p_data: d.data,
+          p_montador: d.montador,
+          p_maquina: d.maquina,
+          p_qtd: Number(d.qtd),
+          p_usuario: d.usuario || null,
+          p_aparelho: aparelho()
+        }
+      });
+    },
+    excluir: function (id) {
+      return req('/rpc/fluxo_pba_excluir', { method: 'POST', body: { p_id: id } });
+    }
+  };
+
   return {
     laser: laser,
+    pba: pba,
+    fluxoPba: fluxoPba,
     fluxoDia: fluxoDia,
     fluxoPeriodo: fluxoPeriodo,
     fluxoFontes: fluxoFontes,
